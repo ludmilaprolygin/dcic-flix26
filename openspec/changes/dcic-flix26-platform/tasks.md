@@ -3,7 +3,7 @@
 ## 1. Fundaciones e infraestructura
 
 - [X] 1.1 Crear la estructura de carpetas por servicio (`frontend/`, `backend/`, `ingest-worker/`, `cleaning-agent/`, `audit-service/`, `recommender/`, `dataset/`) y verificar que cada una tenga su manifiesto de dependencias.
-- [ ] 1.2 Escribir `docker-compose.yml` con los 9 servicios, las 5 subredes (`fe_net`, `svc_net`, `data_net`, `mq_net`, `llm_net`), volúmenes (`mongo_data`, `rabbitmq_data`, `rec_artifacts`, `ollama_models`) y healthchecks; verificar con `docker compose config` sin errores.
+- [X] 1.2 Escribir `docker-compose.yml` con los 9 servicios, las 5 subredes (`fe_net`, `svc_net`, `data_net`, `mq_net`, `llm_net`), volúmenes (`mongo_data`, `rabbitmq_data`, `rec_artifacts`, `ollama_models`) y healthchecks; verificar con `docker compose config` sin errores.
 - [ ] 1.3 Conectar sólo `frontend` a `fe_net` y `mongodb` sólo a `data_net`; verificar con `docker compose exec frontend sh -c 'getent hosts mongodb'` que la resolución falla.
 - [ ] 1.4 Configurar imágenes oficiales `mongo` y `rabbitmq`, variables de entorno y credenciales por entorno; verificar que `docker compose up` levanta ambos y pasan sus healthchecks.
 - [ ] 1.5 Incorporar el servicio `llm` (Ollama) en `llm_net` con volumen de modelos; verificar que el contenedor arranca y expone su API interna.

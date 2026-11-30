@@ -1,0 +1,268 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      BACKEND_URL: http://backend:3001
+    ports:
+      - "3000:3000"
+    networks:
+      - fe_net
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3001"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+      AUDIT_SERVICE_URL: http://audit-service:3002
+      RECOMMENDER_URL: http://recommender:8000
+    networks:
+      - fe_net
+      - svc_net
+      - data_net
+      - mq_net
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      audit-service:
+        condition: service_healthy
+      recommender:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const net=require('node:net');const s=net.connect(3001,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  ingest-worker:
+    build:
+      context: ./ingest-worker
+    environment:
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+    networks:
+      - data_net
+      - mq_net
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "process.kill(1,0)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  cleaning-agent:
+    build:
+      context: ./cleaning-agent
+    environment:
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+      OLLAMA_URL: http://llm:11434
+    networks:
+      - data_net
+      - mq_net
+      - llm_net
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os; os.kill(1, 0)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  audit-service:
+    build:
+      context: ./audit-service
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3002"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
+    networks:
+      - svc_net
+      - data_net
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const net=require('node:net');const s=net.connect(3002,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  recommender:
+    build:
+      context: ./recommender
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8000"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+      OLLAMA_URL: http://llm:11434
+      ARTIFACTS_DIR: /app/artifacts
+    volumes:
+      - rec_artifacts:/app/artifacts
+    networks:
+      - svc_net
+      - data_net
+      - mq_net
+      - llm_net
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      llm:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; s=socket.create_connection(('127.0.0.1', 8000), timeout=3); s.close()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  llm:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - llm_net
+    healthcheck:
+      test:
+        - CMD
+        - ollama
+        - list
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-dcicflix}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-dcicflix-local}
+    volumes:
+      - mongo_data:/data/db
+      - ./dataset:/docker-entrypoint-initdb.d:ro
+    networks:
+      - data_net
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "db.adminCommand('ping').ok"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-dcicflix}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-dcicflix-local}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - mq_net
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+networks:
+  fe_net:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  svc_net:
+    ipam:
+      config:
+        - subnet: 172.30.1.0/24
+  data_net:
+    ipam:
+      config:
+        - subnet: 172.30.2.0/24
+  mq_net:
+    ipam:
+      config:
+        - subnet: 172.30.3.0/24
+  llm_net:
+    ipam:
+      config:
+        - subnet: 172.30.4.0/24
+
+volumes:
+  mongo_data:
+  rabbitmq_data:
+  rec_artifacts:
+  ollama_models:
