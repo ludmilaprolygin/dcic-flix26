@@ -1,0 +1,40 @@
+[project]
+name = "dcic-flix26-recommender"
+version = "0.1.0"
+description = "DCIC-Flix26 - Recomendador híbrido precomputado (SVD + TF-IDF) y asistente cinéfilo"
+requires-python = ">=3.12"
+dependencies = [
+    "aio-pika>=10.2.3,<11",
+    "fastapi>=0.165.0,<1",
+    "httpx>=0.29.0,<1",
+    "numpy>=2.0,<3",
+    "pydantic>=2.14.4,<3",
+    "pydantic-settings>=2.16.3,<3",
+    "pymongo>=4.20.2,<5",
+    "scikit-learn>=1.9.1,<2",
+    "scikit-surprise>=1.1.5,<2",
+    "uvicorn[standard]>=0.55.0,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[project.scripts]
+recommender = "recommender.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/recommender"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,31 @@
+{
+  "name": "@dcic-flix26/backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DCIC-Flix26 - API/BFF: catálogo, reseñas, usuarios, status, proxies y publicación de interacciones",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "amqplib": "^2.4.3",
+    "fastify": "^5.12.8",
+    "mongodb": "^7.9.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
