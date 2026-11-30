@@ -31,8 +31,8 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "3001"
-      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
-      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-local-dev-mongo}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-local-dev-rabbitmq}@rabbitmq:5672"
       AUDIT_SERVICE_URL: http://audit-service:3002
       RECOMMENDER_URL: http://recommender:8000
     networks:
@@ -65,8 +65,8 @@ services:
     build:
       context: ./ingest-worker
     environment:
-      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
-      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-local-dev-mongo}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-local-dev-rabbitmq}@rabbitmq:5672"
     networks:
       - data_net
       - mq_net
@@ -91,8 +91,8 @@ services:
     build:
       context: ./cleaning-agent
     environment:
-      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
-      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-local-dev-mongo}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-local-dev-rabbitmq}@rabbitmq:5672"
       OLLAMA_URL: http://llm:11434
     networks:
       - data_net
@@ -123,7 +123,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "3002"
-      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-local-dev-mongo}@mongodb:27017/peliculas-proyectos?authSource=admin"
     networks:
       - svc_net
       - data_net
@@ -148,8 +148,8 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "8000"
-      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-dcicflix-local}@mongodb:27017/peliculas-proyectos?authSource=admin"
-      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-dcicflix-local}@rabbitmq:5672"
+      MONGODB_URI: "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT_PASSWORD:-local-dev-mongo}@mongodb:27017/peliculas-proyectos?authSource=admin"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-local-dev-rabbitmq}@rabbitmq:5672"
       OLLAMA_URL: http://llm:11434
       ARTIFACTS_DIR: /app/artifacts
     volumes:
@@ -199,7 +199,7 @@ services:
     image: mongo:8
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-dcicflix}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-dcicflix-local}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-local-dev-mongo}
     volumes:
       - mongo_data:/data/db
       - ./dataset:/docker-entrypoint-initdb.d:ro
@@ -222,7 +222,7 @@ services:
     image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-dcicflix}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-dcicflix-local}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-local-dev-rabbitmq}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:

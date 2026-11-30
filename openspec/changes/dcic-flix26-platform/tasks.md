@@ -8,6 +8,8 @@
 - [ ] 1.4 Configurar imágenes oficiales `mongo` y `rabbitmq`, variables de entorno y credenciales por entorno; verificar que `docker compose up` levanta ambos y pasan sus healthchecks.
 - [ ] 1.5 Incorporar el servicio `llm` (Ollama) en `llm_net` con volumen de modelos; verificar que el contenedor arranca y expone su API interna.
 - [ ] 1.6 Agregar healthchecks a los servicios de aplicación con reintentos/backoff; verificar que un servicio no listo no provoca la caída de los demás.
+- [X] 1.7 Crear Dockerfiles para los seis servicios de aplicación con Node.js 24 y Python 3.12.
+- [ ] 1.8 Verificar los builds de los seis servicios cuando estén disponibles sus fuentes y configuraciones de build.
 
 ## 2. Datos y catálogo
 
