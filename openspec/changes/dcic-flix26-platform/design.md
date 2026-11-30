@@ -68,9 +68,30 @@ Nueve contenedores: `frontend`, `backend`, `ingest-worker`, `cleaning-agent`, `a
 
 Alternativas: (a) un único backend monolítico que también consuma la cola — descartado porque la rúbrica premia desacoplar la ingesta; (b) `catalog-api` separado — descartado para no multiplicar servicios sin beneficio evaluable; el backend asume lectura de catálogo.
 
-### D2. `ingest-worker` comparte imagen con `backend`
+### D2. Cada servicio es independiente: se comparten contratos, no código
 
-Mismo código base, distinto entrypoint (modo API vs. modo consumer). Reduce duplicación de utilidades (conexión a Mongo, validaciones, modelo de datos) sin acoplar procesos: son contenedores separados con responsabilidades distintas.
+Cada servicio de aplicación tiene su propio código base, manifiesto de dependencias e imagen. En particular, `ingest-worker` es un servicio independiente de `backend` y no reutiliza su imagen ni su código.
+
+Stack por servicio:
+
+| Servicio | Lenguaje | Manifiesto |
+|---|---|---|
+| `frontend` | TypeScript (Next.js) | `package.json` |
+| `backend` | TypeScript (Node, Fastify) | `package.json` |
+| `ingest-worker` | TypeScript (Node) | `package.json` |
+| `audit-service` | TypeScript (Node, Fastify) | `package.json` |
+| `cleaning-agent` | Python 3.12 | `pyproject.toml` |
+| `recommender` | Python 3.12 (FastAPI) | `pyproject.toml` |
+
+Lo que se comparte entre servicios son **contratos versionados**, no implementaciones:
+
+- Envelope y payloads de eventos (D4), con el campo `version` para evolucionarlos sin romper consumidores.
+- Esquema de las colecciones (D5).
+- La regla de deduplicación de votos `(userId, movieId)`, que aplican `cleaning-agent` (Python) e `ingest-worker` (TypeScript), cada uno con su propio código.
+
+Cada servicio valida los contratos con sus propias herramientas (zod en TypeScript, pydantic en Python). Las utilidades comunes, como la conexión a Mongo, el logger o los esquemas, se duplican a propósito. Son pocas líneas y repetirlas evita acoplar los ciclos de build y deploy.
+
+Alternativas: (a) que `ingest-worker` comparta imagen con `backend`, con otro entrypoint — descartada porque cualquier cambio en uno obliga a reconstruir y desplegar el otro, porque el worker cargaría dependencias que no usa (Fastify, código HTTP) y porque desdibuja el desacople de la ingesta asincrónica; (b) una librería interna compartida — descartada porque los servicios están en dos lenguajes y porque introduce acoplamiento de versiones entre servicios.
 
 ### D3. Estado del ciclo de vida: un dueño, una colección
 
@@ -107,6 +128,18 @@ Envelope: `{ eventId, type, version, occurredAt, payload }`.
 - `audit_details`: `{ runId, ruleId, entity, entityId, field, before, after, reason, source: rule|llm, llmModel, confidence }`.
 - `cleaning_runs`: marcador de finalización + fingerprint para warm start.
 - `system_status`: `{ phase, datasetVersion, updatedAt, progress }`.
+
+Propiedad de escritura: MongoDB es compartido, pero cada colección tiene un dueño explícito. Sólo el dueño escribe y el resto de los servicios sólo lee. Este es el único acoplamiento por datos que se acepta en el sistema.
+
+| Colección | Escribe | Lee |
+|---|---|---|
+| `movies` | `cleaning-agent` (saneamiento) | `backend`, `recommender` |
+| `reviews` | `ingest-worker` (en `READY`); `cleaning-agent` (sólo durante `CLEANING`) | `backend`, `recommender` |
+| `audit_runs`, `audit_details` | `cleaning-agent` | `audit-service` |
+| `cleaning_runs` | `cleaning-agent` | `cleaning-agent` |
+| `system_status` | `cleaning-agent` (`BOOTSTRAPPING → CLEANING → INDEXING`); `recommender` (`INDEXING → READY`) | `backend` |
+
+En `reviews` los dos escritores no se superponen: el gating (D9) y el rechazo del backend impiden publicar interacciones mientras la fase no es `READY`, así que `ingest-worker` no escribe mientras `cleaning-agent` sanea. En `system_status` cada servicio sólo hace las transiciones de su etapa.
 
 ### D6. Estrategia de saneamiento y LLM
 
