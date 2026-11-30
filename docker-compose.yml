@@ -3,7 +3,7 @@ x-mongo-uri: &mongo_uri "mongodb://${MONGO_ROOT_USERNAME:-dcicflix}:${MONGO_ROOT
 x-rabbit-uri: &rabbit_uri "amqp://${RABBITMQ_DEFAULT_USER:-dcicflix}:${RABBITMQ_DEFAULT_PASS:-local-dev-rabbitmq}@rabbitmq:5672"
 x-ollama-model: &ollama_model ${OLLAMA_MODEL:-qwen2.5:1.5b}
 # Fijar a la versión con la que prueben (ver: docker compose exec llm ollama -v)
-x-ollama-image: &ollama_image ollama/ollama:latest
+x-ollama-image: &ollama_image ollama/ollama:0.40.19
 
 services:
   frontend:
