@@ -5,6 +5,25 @@ x-ollama-model: &ollama_model ${OLLAMA_MODEL:-qwen2.5:1.5b}
 # Fijar a la versión con la que prueben (ver: docker compose exec llm ollama -v)
 x-ollama-image: &ollama_image ollama/ollama:0.40.19
 
+# Parámetros comunes de healthcheck de los servicios de aplicación.
+# start_interval: chequea cada 2s durante start_period (detecta "listo" rápido)
+# y luego cada 15s. Requiere Docker Engine 25+.
+# Contrato: /healthz es de liveness (el proceso responde). NO debe fallar
+# porque Mongo, RabbitMQ u otro servicio no estén disponibles; eso se informa
+# por readiness/negocio (/api/status), así una dependencia caída no se propaga.
+x-app-healthcheck: &app_hc
+  interval: 15s
+  timeout: 3s
+  retries: 3
+  start_period: 60s
+  start_interval: 2s
+
+# Workers sin HTTP: el proceso actualiza HEARTBEAT_FILE (cada ~10s) desde su
+# bucle principal; el check falla si el archivo no existe o tiene más de 30s.
+x-heartbeat-test: &heartbeat_test
+  - CMD-SHELL
+  - '[ -f "$$HEARTBEAT_FILE" ] && [ $$(( $$(date +%s) - $$(stat -c %Y "$$HEARTBEAT_FILE") )) -lt 30 ]'
+
 services:
   frontend:
     build:
@@ -20,19 +39,19 @@ services:
       - "3000:3000"
     networks:
       - fe_net
+    # Sin dependencia rígida: si el backend no está listo, el frontend arranca
+    # igual y muestra el error/estado en la UI (reintenta en cada request).
     depends_on:
       backend:
-        condition: service_healthy
+        condition: service_started
+        required: false
     healthcheck:
+      <<: *app_hc
       test:
         - CMD
         - node
         - -e
         - "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
     restart: unless-stopped
 
   backend:
@@ -57,22 +76,22 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      # Servicios de aplicación: sin espera rígida (required: false) para que
+      # uno no listo no impida arrancar al backend. El backend llama con
+      # timeout corto + reintentos con backoff y responde 503 en esas rutas.
       audit-service:
-        condition: service_healthy
-      # El recommender debe abrir el puerto apenas arranca (antes de entrenar)
-      # e informar su estado por un endpoint; si no, bloquea el cold start.
+        condition: service_started
+        required: false
       recommender:
-        condition: service_healthy
+        condition: service_started
+        required: false
     healthcheck:
+      <<: *app_hc
       test:
         - CMD
         - node
         - -e
-        - "const net=require('node:net');const s=net.connect(3001,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+        - "fetch('http://127.0.0.1:3001/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
     restart: unless-stopped
 
   ingest-worker:
@@ -83,6 +102,7 @@ services:
     environment:
       MONGODB_URI: *mongo_uri
       RABBITMQ_URL: *rabbit_uri
+      HEARTBEAT_FILE: /tmp/heartbeat
     networks:
       - data_net
       - mq_net
@@ -91,6 +111,9 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    healthcheck:
+      <<: *app_hc
+      test: *heartbeat_test
     restart: unless-stopped
 
   cleaning-agent:
@@ -103,17 +126,24 @@ services:
       RABBITMQ_URL: *rabbit_uri
       OLLAMA_URL: http://llm:11434
       OLLAMA_MODEL: *ollama_model
+      # Segundos que espera a que OLLAMA_MODEL esté disponible (GET /api/tags
+      # con backoff) antes de imputar con el fallback léxico (source=fallback).
+      LLM_WAIT_TIMEOUT: "300"
+      HEARTBEAT_FILE: /tmp/heartbeat
     networks:
       - data_net
       - mq_net
       - llm_net
+    # Sin dependencia de llm/llm-init: el LLM es opcional (design.md D6).
+    # El agente espera al modelo por su cuenta y, si no llega, usa el fallback.
     depends_on:
       mongodb:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      llm-init:
-        condition: service_completed_successfully
+    healthcheck:
+      <<: *app_hc
+      test: *heartbeat_test
     restart: unless-stopped
 
   audit-service:
@@ -132,15 +162,12 @@ services:
       mongodb:
         condition: service_healthy
     healthcheck:
+      <<: *app_hc
       test:
         - CMD
         - node
         - -e
-        - "const net=require('node:net');const s=net.connect(3002,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+        - "fetch('http://127.0.0.1:3002/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
     restart: unless-stopped
 
   recommender:
@@ -163,23 +190,23 @@ services:
       - data_net
       - mq_net
       - llm_net
+    # Sin dependencia de llm/llm-init: las recomendaciones no usan el LLM; el
+    # chat lo consulta por request con timeout y, si falla, responde
+    # "asistente no disponible" (design.md D10).
     depends_on:
       mongodb:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      llm-init:
-        condition: service_completed_successfully
+    # Debe abrir el puerto y responder /healthz apenas arranca (antes de
+    # entrenar); el progreso del entrenamiento va por /api/status, no acá.
     healthcheck:
+      <<: *app_hc
       test:
         - CMD
         - python
         - -c
-        - "import socket; s=socket.create_connection(('127.0.0.1', 8000), timeout=3); s.close()"
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status == 200 else 1)"
     restart: unless-stopped
 
   llm:
@@ -201,6 +228,8 @@ services:
 
   # Descarga el modelo una vez y termina. En warm start ya está en el volumen
   # ollama_models, así que finaliza en segundos.
+  # Ningún servicio depende de él: corre en paralelo y, si falla (p. ej. sin
+  # internet), el resto del stack sigue funcionando con fallback.
   llm-init:
     image: *ollama_image
     environment:
@@ -211,7 +240,9 @@ services:
     depends_on:
       llm:
         condition: service_healthy
-    restart: "no"
+    # Reintenta la descarga ante fallos (backoff creciente de Docker); al
+    # terminar bien (exit 0) no se vuelve a lanzar.
+    restart: on-failure:5
 
   mongodb:
     image: mongo:8
