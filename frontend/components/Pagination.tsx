@@ -1,6 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { query } from "@/lib/client-api";
+import { type SortKey, sortParam } from "@/lib/sort";
 
 // Paginación del catálogo por URL (?page=N): cada página es navegable y
 // compartible. Los links llevan #catalogo para aterrizar en la grilla.
@@ -27,14 +28,17 @@ export function Pagination({
   totalPages,
   genre,
   q,
+  sort,
 }: {
   page: number;
   totalPages: number;
   genre: string | null;
   q: string | null;
+  sort: SortKey;
 }) {
   if (totalPages <= 1) return null;
-  const href = (p: number) => `/${query({ genre, q, page: p > 1 ? p : null })}#catalogo`;
+  const sortValue = sortParam(sort);
+  const href = (p: number) => `/${query({ genre, q, sort: sortValue, page: p > 1 ? p : null })}#catalogo`;
 
   return (
     <nav className="pagination" aria-label="Paginación del catálogo">
@@ -84,6 +88,7 @@ export function Pagination({
       <Form action="/" className="pagination__jump">
         {genre && <input type="hidden" name="genre" value={genre} />}
         {q && <input type="hidden" name="q" value={q} />}
+        {sortValue && <input type="hidden" name="sort" value={sortValue} />}
         <label>
           Ir a la página
           <input type="number" name="page" min={1} max={totalPages} placeholder={String(page)} required />

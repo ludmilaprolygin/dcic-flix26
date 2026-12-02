@@ -20,7 +20,7 @@ export interface ImdbInfo {
   votes: number | null;
 }
 
-/** GET /api/movies?page&limit&genre&q */
+/** GET /api/movies?page&limit&genre&q&sort (ver lib/sort.ts; por defecto "popular") */
 export interface MovieSummary {
   id: string;
   title: string;
