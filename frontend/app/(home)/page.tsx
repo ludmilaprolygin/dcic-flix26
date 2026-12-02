@@ -2,6 +2,7 @@ import { BackendUnavailable } from "@/components/BackendUnavailable";
 import { CatalogGrid } from "@/components/CatalogGrid";
 import { GenreBar } from "@/components/GenreBar";
 import { Hero } from "@/components/Hero";
+import { RecommendedRow } from "@/components/Recommendations";
 import { backendGet } from "@/lib/backend";
 import { query } from "@/lib/client-api";
 import { pluralize } from "@/lib/format";
@@ -37,6 +38,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <>
       {featured ? <Hero movie={featured} /> : <div className="header-spacer" />}
+      {!filtered && <RecommendedRow />}
       <section className="catalog">
         <div className="catalog__head">
           <h2 className="catalog__title">

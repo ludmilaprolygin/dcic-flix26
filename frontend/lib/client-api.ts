@@ -1,9 +1,19 @@
 // Cliente para Client Components: siempre pasa por el proxy `/api/*` de Next.
 
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(path, { headers: { accept: "application/json" }, signal });
   if (!res.ok) {
-    throw new Error(`Error ${res.status} al consultar ${path}`);
+    throw new ApiError(res.status, `Error ${res.status} al consultar ${path}`);
   }
   return (await res.json()) as T;
 }

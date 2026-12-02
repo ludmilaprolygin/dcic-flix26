@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Header } from "@/components/Header";
 import { ProfilePicker } from "@/components/ProfilePicker";
+import { SystemStatusProvider } from "@/components/SystemStatusProvider";
 import { UserProvider } from "@/components/UserProvider";
 import "./globals.css";
 
@@ -18,11 +19,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es">
       <body>
-        <UserProvider>
-          <Header />
-          <main>{children}</main>
-          <ProfilePicker />
-        </UserProvider>
+        <SystemStatusProvider>
+          <UserProvider>
+            <Header />
+            <main>{children}</main>
+            <ProfilePicker />
+          </UserProvider>
+        </SystemStatusProvider>
       </body>
     </html>
   );

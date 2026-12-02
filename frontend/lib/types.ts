@@ -66,3 +66,28 @@ export interface UserProfile {
 export interface GenreList {
   items: string[];
 }
+
+/** Fases del ciclo de vida (`system_status`). */
+export type SystemPhase = "BOOTSTRAPPING" | "CLEANING" | "INDEXING" | "READY";
+
+/** GET /api/status */
+export interface SystemStatus {
+  phase: SystemPhase;
+  /** Progreso de la fase actual; `null` en `READY` o si no se informa. */
+  progress: { percent: number | null; detail: string | null } | null;
+}
+
+/**
+ * GET /api/users/:id/recommendations?limit
+ * Responde 503 mientras el recomendador no esté listo.
+ */
+export interface Recommendations {
+  items: MovieSummary[];
+  /** `false` si el usuario no tiene historial y se usa el respaldo por popularidad. */
+  personalized: boolean;
+}
+
+/** GET /api/movies/:id/similar?limit (503 mientras no esté listo). */
+export interface SimilarMovies {
+  items: MovieSummary[];
+}

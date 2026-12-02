@@ -5,6 +5,7 @@ import { cache } from "react";
 import { BackendUnavailable } from "@/components/BackendUnavailable";
 import { PosterImage } from "@/components/PosterImage";
 import { CommunityBadge, ImdbBadge } from "@/components/Ratings";
+import { SimilarRow } from "@/components/Recommendations";
 import { ReviewsList } from "@/components/ReviewsList";
 import { BackendError, backendGet } from "@/lib/backend";
 import { formatDate, formatRuntime } from "@/lib/format";
@@ -105,6 +106,10 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
           </ul>
         </section>
       )}
+
+      <div className="detail__section detail__section--wide">
+        <SimilarRow movieId={movie.id} />
+      </div>
 
       <section className="detail__section" id="resenas">
         <h2>
