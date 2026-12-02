@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import type { UserProfile } from "@/lib/types";
 
@@ -48,6 +49,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const raw = useSyncExternalStore(subscribe, readSnapshot, readServerSnapshot);
   const user = useMemo(() => parseUser(raw), [raw]);
   const [pickerRequested, setPickerRequested] = useState(false);
+  // La auditoría es para evaluadores: no exige elegir un perfil.
+  const requiresUser = !usePathname().startsWith("/audit");
 
   const setUser = useCallback((next: UserProfile) => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -59,12 +62,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       setUser,
-      // Sin usuario elegido, el selector se muestra siempre.
-      pickerOpen: pickerRequested || user === null,
+      // Sin usuario elegido, el selector se muestra siempre (salvo en /audit).
+      pickerOpen: pickerRequested || (requiresUser && user === null),
       openPicker: () => setPickerRequested(true),
       closePicker: () => setPickerRequested(false),
     }),
-    [user, setUser, pickerRequested],
+    [user, setUser, pickerRequested, requiresUser],
   );
 
   return <UserContext value={value}>{children}</UserContext>;

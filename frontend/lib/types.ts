@@ -113,3 +113,54 @@ export interface InteractionAccepted {
   eventId: string;
   status: "accepted";
 }
+
+// ---------- Auditoría del saneamiento (proxy del backend → audit-service) ----------
+
+/** Origen de una corrección: regla determinística, LLM o fallback léxico local. */
+export type AuditSource = "rule" | "llm" | "fallback";
+
+/** Corrida de saneamiento (`audit_runs`). */
+export interface AuditRun {
+  runId: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  datasetVersion: string | null;
+  /** "running" | "completed" | "failed" (u otro valor que informe el agente). */
+  status: string;
+  /** Totales por regla (`ruleId` → registros afectados). Ver lib/audit.ts. */
+  metrics: Record<string, number>;
+  /** Opcional: totales por origen, para distinguir LLM de fallback. */
+  sources?: Partial<Record<AuditSource, number>>;
+}
+
+/**
+ * GET /api/audit/summary
+ * Sin corrida todavía: `{ available: false, run: null }` (o 404).
+ */
+export interface AuditSummary {
+  available: boolean;
+  run: AuditRun | null;
+}
+
+/**
+ * GET /api/audit/details?page&limit&rule&source → Paginated<AuditDetail>
+ * Un registro de `audit_details`: antes/después y motivo de una corrección.
+ */
+export interface AuditDetail {
+  id: string;
+  runId: string;
+  ruleId: string;
+  /** "movie" | "review" (u otra entidad que informe el agente). */
+  entity: string;
+  entityId: string;
+  /** Campo afectado; `null` si la corrección es sobre el registro completo (p. ej. eliminación). */
+  field: string | null;
+  before: unknown;
+  after: unknown;
+  /** Motivo de la regla o, si `source` es "llm", la justificación del modelo. */
+  reason: string | null;
+  source: AuditSource;
+  llmModel: string | null;
+  /** Confianza de la inferencia (0..1); `null` si no aplica. */
+  confidence: number | null;
+}

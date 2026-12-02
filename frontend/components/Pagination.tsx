@@ -1,10 +1,9 @@
 import Form from "next/form";
 import Link from "next/link";
 import { query } from "@/lib/client-api";
-import { type SortKey, sortParam } from "@/lib/sort";
 
-// Paginación del catálogo por URL (?page=N): cada página es navegable y
-// compartible. Los links llevan #catalogo para aterrizar en la grilla.
+// Paginación por URL (?page=N): cada página es navegable y compartible.
+// `params` son los filtros que se conservan; `anchor` lleva a la lista.
 
 type Item = number | "gap";
 
@@ -26,22 +25,23 @@ function pageItems(page: number, total: number): Item[] {
 export function Pagination({
   page,
   totalPages,
-  genre,
-  q,
-  sort,
+  basePath,
+  params,
+  anchor,
+  label,
 }: {
   page: number;
   totalPages: number;
-  genre: string | null;
-  q: string | null;
-  sort: SortKey;
+  basePath: string;
+  params: Record<string, string | null>;
+  anchor: string;
+  label: string;
 }) {
   if (totalPages <= 1) return null;
-  const sortValue = sortParam(sort);
-  const href = (p: number) => `/${query({ genre, q, sort: sortValue, page: p > 1 ? p : null })}#catalogo`;
+  const href = (p: number) => `${basePath}${query({ ...params, page: p > 1 ? p : null })}#${anchor}`;
 
   return (
-    <nav className="pagination" aria-label="Paginación del catálogo">
+    <nav className="pagination" aria-label={label}>
       <ul className="pagination__list">
         <li>
           {page > 1 ? (
@@ -85,10 +85,10 @@ export function Pagination({
         </li>
       </ul>
 
-      <Form action="/" className="pagination__jump">
-        {genre && <input type="hidden" name="genre" value={genre} />}
-        {q && <input type="hidden" name="q" value={q} />}
-        {sortValue && <input type="hidden" name="sort" value={sortValue} />}
+      <Form action={basePath} className="pagination__jump">
+        {Object.entries(params).map(([name, value]) =>
+          value ? <input key={name} type="hidden" name={name} value={value} /> : null,
+        )}
         <label>
           Ir a la página
           <input type="number" name="page" min={1} max={totalPages} placeholder={String(page)} required />
