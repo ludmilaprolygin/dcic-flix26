@@ -274,6 +274,13 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-local-dev-rabbitmq}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+      # Topología versionada: exchanges, colas, DLX/DLQ y bindings (tarea 4.1).
+      # entrypoint.sh le suma el usuario del entorno y la importa al arrancar.
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-definitions.conf:ro
+      - ./rabbitmq/entrypoint.sh:/usr/local/bin/dcicflix-entrypoint.sh:ro
+    entrypoint: ["sh", "/usr/local/bin/dcicflix-entrypoint.sh"]
+    command: ["rabbitmq-server"]
     networks:
       - mq_net
     healthcheck:

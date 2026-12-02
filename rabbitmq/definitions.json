@@ -1,0 +1,109 @@
+{
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "dcicflix.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "dcicflix.dlx",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "q.interactions",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-exchange": "dcicflix.dlx",
+        "x-delivery-limit": 5
+      }
+    },
+    {
+      "name": "q.interactions.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.recommender.clean-ready",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "q.backend.status",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "dcicflix.events",
+      "vhost": "/",
+      "destination": "q.interactions",
+      "destination_type": "queue",
+      "routing_key": "interaction.created",
+      "arguments": {}
+    },
+    {
+      "source": "dcicflix.dlx",
+      "vhost": "/",
+      "destination": "q.interactions.dlq",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "dcicflix.events",
+      "vhost": "/",
+      "destination": "q.recommender.clean-ready",
+      "destination_type": "queue",
+      "routing_key": "data.clean.ready",
+      "arguments": {}
+    },
+    {
+      "source": "dcicflix.events",
+      "vhost": "/",
+      "destination": "q.backend.status",
+      "destination_type": "queue",
+      "routing_key": "data.clean.ready",
+      "arguments": {}
+    },
+    {
+      "source": "dcicflix.events",
+      "vhost": "/",
+      "destination": "q.backend.status",
+      "destination_type": "queue",
+      "routing_key": "recommender.ready",
+      "arguments": {}
+    }
+  ]
+}
