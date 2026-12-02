@@ -1,0 +1,29 @@
+import type { Metadata, Viewport } from "next";
+import { Header } from "@/components/Header";
+import { ProfilePicker } from "@/components/ProfilePicker";
+import { UserProvider } from "@/components/UserProvider";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "DCIC-Flix", template: "%s · DCIC-Flix" },
+  description: "Catálogo de películas con reseñas de la comunidad y recomendaciones personalizadas.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#070912",
+  colorScheme: "dark",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="es">
+      <body>
+        <UserProvider>
+          <Header />
+          <main>{children}</main>
+          <ProfilePicker />
+        </UserProvider>
+      </body>
+    </html>
+  );
+}
