@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { LogoMark } from "@/components/Logo";
 import { useActiveUser } from "@/components/UserProvider";
 
 export function Header() {
@@ -19,7 +20,10 @@ export function Header() {
   return (
     <header className={`header${scrolled ? " header--solid" : ""}`}>
       <Link href="/" className="brand" aria-label="DCIC-Flix, inicio">
-        DCIC<span className="brand__dot">·</span>Flix
+        <LogoMark className="brand__mark" size={34} />
+        <span className="brand__word">
+          DCIC<span className="brand__dot">·</span>Flix
+        </span>
       </Link>
       <nav className="header__nav">
         <Link href="/">Inicio</Link>

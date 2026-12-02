@@ -7,8 +7,12 @@
   --border-strong: rgba(255, 255, 255, 0.18);
   --text: #f2f4fb;
   --muted: #98a1bd;
-  --accent: #4f7cff;
-  --accent-2: #8a5cff;
+  /* Colores del logo (favicon_io/favicon.png). */
+  --brand-blue: #2a55a5;
+  --brand-red: #ff3131;
+  /* Azul del logo aclarado para que contraste sobre fondo oscuro (foco,
+     bordes, detalles). Para rellenos con texto blanco, usar --brand-blue. */
+  --accent: #5b8ae0;
   --gold: #f6c445;
   --radius: 10px;
   --gutter: clamp(16px, 4vw, 56px);
@@ -32,8 +36,8 @@ body {
   font-family: var(--font);
   color: var(--text);
   background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(79, 124, 255, 0.12), transparent 60%),
-    radial-gradient(900px 500px at -10% 30%, rgba(138, 92, 255, 0.08), transparent 60%),
+    radial-gradient(1200px 600px at 80% -10%, color-mix(in srgb, var(--brand-blue) 22%, transparent), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, color-mix(in srgb, var(--brand-red) 6%, transparent), transparent 60%),
     linear-gradient(180deg, var(--bg-2), var(--bg) 40%);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
@@ -105,12 +109,13 @@ ul {
 }
 
 .btn--primary {
-  background: var(--text);
-  color: #0b0e1a;
+  background: var(--brand-red);
+  color: #fff;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--brand-red) 35%, transparent);
 }
 
 .btn--primary:hover {
-  background: #fff;
+  background: color-mix(in srgb, var(--brand-red) 88%, #fff);
 }
 
 .btn--glass {
@@ -151,10 +156,11 @@ ul {
   border-color: var(--text);
 }
 
-.chip--active {
-  background: var(--text);
-  border-color: var(--text);
-  color: #0b0e1a;
+.chip--active,
+.chip--active:hover {
+  background: var(--brand-blue);
+  border-color: var(--accent);
+  color: #fff;
   font-weight: 600;
 }
 
@@ -184,19 +190,22 @@ ul {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 1.55rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  background: linear-gradient(90deg, #fff, #b9c6ff);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #fff;
+}
+
+.brand__mark {
+  flex: none;
+  filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--brand-blue) 60%, transparent));
 }
 
 .brand__dot {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
+  color: var(--brand-red);
 }
 
 .header__nav {
@@ -357,7 +366,7 @@ ul {
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: #b9c6ff;
+  color: var(--brand-red);
 }
 
 .hero__title {
@@ -597,7 +606,7 @@ a.pagination__step:hover {
 }
 
 .pagination__page--active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--brand-blue);
   border-color: transparent;
   color: #fff;
 }
@@ -677,7 +686,7 @@ a.pagination__step:hover {
 }
 
 .back-to-top:hover {
-  background: var(--accent);
+  background: var(--brand-blue);
 }
 
 .back-to-top svg {
@@ -787,10 +796,10 @@ a.pagination__step:hover {
   font-weight: 700;
   font-size: 1.05rem;
   line-height: 1.25;
-  color: #dfe5ff;
+  color: #e3e9f7;
   background:
-    radial-gradient(circle at 30% 20%, rgba(79, 124, 255, 0.45), transparent 60%),
-    radial-gradient(circle at 80% 90%, rgba(138, 92, 255, 0.4), transparent 55%),
+    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--brand-blue) 70%, transparent), transparent 60%),
+    radial-gradient(circle at 80% 90%, color-mix(in srgb, var(--brand-red) 22%, transparent), transparent 55%),
     var(--surface-2);
 }
 
@@ -1039,7 +1048,7 @@ a.pagination__step:hover {
   background: var(--surface-2);
   font-weight: 700;
   font-size: 0.85rem;
-  color: #b9c6ff;
+  color: var(--accent);
 }
 
 /* ---------- Reseñas ---------- */
@@ -1060,8 +1069,8 @@ a.pagination__step:hover {
 }
 
 .review--mine {
-  border-color: rgba(79, 124, 255, 0.6);
-  background: linear-gradient(135deg, rgba(79, 124, 255, 0.14), rgba(20, 26, 47, 0.7));
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand-blue) 22%, transparent), rgba(20, 26, 47, 0.7));
 }
 
 .review__body {
@@ -1091,7 +1100,7 @@ a.pagination__step:hover {
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--brand-blue);
 }
 
 .review__head time {
@@ -1129,7 +1138,7 @@ a.pagination__step:hover {
   z-index: 100;
   overflow-y: auto;
   background:
-    radial-gradient(900px 500px at 50% 0%, rgba(79, 124, 255, 0.18), transparent 70%),
+    radial-gradient(900px 500px at 50% 0%, color-mix(in srgb, var(--brand-blue) 28%, transparent), transparent 70%),
     rgba(7, 9, 18, 0.97);
   backdrop-filter: blur(8px);
   animation: fade-in 0.25s ease;
@@ -1467,7 +1476,7 @@ a.pagination__step:hover {
 
 .row__ghost {
   background:
-    linear-gradient(160deg, rgba(79, 124, 255, 0.1), rgba(138, 92, 255, 0.05) 60%, transparent),
+    linear-gradient(160deg, color-mix(in srgb, var(--brand-blue) 18%, transparent), color-mix(in srgb, var(--brand-red) 4%, transparent) 60%, transparent),
     var(--surface);
   box-shadow: 0 0 0 1px var(--border);
   opacity: 0.55;
@@ -1507,8 +1516,8 @@ a.pagination__step:hover {
   height: 10px;
   margin-top: 6px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 0 rgba(79, 124, 255, 0.6);
+  background: var(--brand-red);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-red) 60%, transparent);
   animation: pulse 1.8s ease-out infinite;
 }
 
@@ -1524,7 +1533,7 @@ a.pagination__step:hover {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: linear-gradient(90deg, var(--brand-blue), var(--accent));
   transition: width 0.6s ease;
 }
 
@@ -1534,7 +1543,7 @@ a.pagination__step:hover {
 
 @keyframes pulse {
   to {
-    box-shadow: 0 0 0 12px rgba(79, 124, 255, 0);
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--brand-red) 0%, transparent);
   }
 }
 
@@ -1601,7 +1610,13 @@ a.pagination__step:hover {
   }
 
   .brand {
+    gap: 8px;
     font-size: 1.25rem;
+  }
+
+  .brand__mark {
+    width: 28px;
+    height: 28px;
   }
 
   .grid {
