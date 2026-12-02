@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { useActiveUser } from "@/components/UserProvider";
 
@@ -42,16 +42,16 @@ function SearchBox() {
   const pathname = usePathname();
   const params = useSearchParams();
   const [value, setValue] = useState(params.get("q") ?? "");
-  const firstRender = useRef(true);
 
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    const term = value.trim();
+    // Sólo navega si el texto cambió respecto de la URL. Esto cubre el montaje
+    // inicial (también con el doble efecto de Strict Mode) sin depender de un
+    // ref de "primer render".
+    if (term === (params.get("q") ?? "")) return;
     const t = setTimeout(() => {
       const next = new URLSearchParams(pathname === "/" ? params.toString() : "");
-      const term = value.trim();
+      next.delete("page"); // una búsqueda nueva arranca en la página 1
       if (term) next.set("q", term);
       else next.delete("q");
       const qs = next.toString();

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { BackToTop } from "@/components/BackToTop";
 import { Header } from "@/components/Header";
 import { ProfilePicker } from "@/components/ProfilePicker";
 import { SystemStatusProvider } from "@/components/SystemStatusProvider";
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Header />
             <main>{children}</main>
             <ProfilePicker />
+            <BackToTop />
           </UserProvider>
         </SystemStatusProvider>
       </body>

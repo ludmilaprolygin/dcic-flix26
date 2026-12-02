@@ -478,13 +478,140 @@ ul {
   }
 }
 
-.grid__footer {
+/* ---------- Paginación ---------- */
+
+.catalog {
+  /* El header es fijo: que los links #catalogo no queden tapados. */
+  scroll-margin-top: var(--header-h);
+}
+
+.pagination {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 40px 0 0;
+  gap: 18px;
+  padding-top: 48px;
+}
+
+.pagination__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.pagination__page,
+.pagination__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pagination__page:hover,
+a.pagination__step:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.pagination__page--active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+}
+
+.pagination__step[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pagination__gap {
+  padding: 0 4px;
   color: var(--muted);
+}
+
+.pagination__jump {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.pagination__jump label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pagination__jump input {
+  width: 84px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination__jump input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pagination__jump .btn {
+  height: 38px;
+  padding: 0 16px;
+}
+
+/* ---------- Volver arriba ---------- */
+
+.back-to-top {
+  position: fixed;
+  right: clamp(16px, 3vw, 32px);
+  bottom: clamp(16px, 3vw, 32px);
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: rgba(20, 26, 47, 0.85);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, background 0.15s ease;
+}
+
+.back-to-top--visible {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.back-to-top:hover {
+  background: var(--accent);
+}
+
+.back-to-top svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
 }
 
 /* ---------- Card ---------- */
@@ -1359,6 +1486,20 @@ ul {
 @media (max-width: 640px) {
   :root {
     --header-h: 60px;
+  }
+
+  /* En pantallas chicas: ‹ [actual] › y el salto directo. */
+  .pagination__step-label,
+  .pagination__gap,
+  .pagination__list li:has(.pagination__page:not(.pagination__page--active)) {
+    display: none;
+  }
+
+  .pagination__page,
+  .pagination__step {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 8px;
   }
 
   .header {
