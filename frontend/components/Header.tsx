@@ -25,9 +25,6 @@ export function Header() {
           DCIC<span className="brand__dot">·</span>Flix
         </span>
       </Link>
-      <nav className="header__nav">
-        <Link href="/">Inicio</Link>
-      </nav>
       <div className="header__actions">
         {/* SearchBox lee la URL (useSearchParams) y necesita su propio límite de
             Suspense. ProfileButton queda afuera para hidratar junto con
