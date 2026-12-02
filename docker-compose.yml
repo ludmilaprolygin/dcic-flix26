@@ -251,7 +251,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-local-dev-mongo}
     volumes:
       - mongo_data:/data/db
-      - ./dataset:/docker-entrypoint-initdb.d:ro
+      - ./dataset:/docker-entrypoint-initdb.d
     networks:
       - data_net
     healthcheck:

@@ -13,7 +13,7 @@
 
 ## 2. Datos y catálogo
 
-- [ ] 2.1 Agregar los scripts de inicialización en `dataset/` para `/docker-entrypoint-initdb.d/`; verificar que un volumen vacío carga `movies` y `reviews` sin pasos manuales.
+- [X] 2.1 Agregar los scripts de inicialización en `dataset/` para `/docker-entrypoint-initdb.d/`; verificar que un volumen vacío carga `movies` y `reviews` sin pasos manuales.
 - [ ] 2.2 Crear índices (título, género, año, `reviews(userId,movieId)` único); verificar con `mongosh` que los índices existen y las consultas los usan.
 - [ ] 2.3 Implementar en `backend` los endpoints de listado, filtro por género y búsqueda por título; verificar con `curl` que devuelven páginas correctas.
 - [ ] 2.4 Implementar el endpoint de detalle de película con reseñas históricas; verificar que un id válido devuelve ficha+reseñas y un id inválido devuelve 404.
