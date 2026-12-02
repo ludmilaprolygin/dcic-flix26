@@ -18,6 +18,33 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   return (await res.json()) as T;
 }
 
+export async function apiPost<T>(
+  path: string,
+  body: unknown,
+  { idempotencyKey, signal }: { idempotencyKey?: string; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { accept: "application/json", "content-type": "application/json" };
+  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
+  const res = await fetch(path, { method: "POST", headers, body: JSON.stringify(body), signal });
+  if (!res.ok) {
+    // El backend responde `{ error: string }`; si no, mensaje genérico.
+    const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    const message = typeof data?.error === "string" ? data.error : `Error ${res.status} al enviar a ${path}`;
+    throw new ApiError(res.status, message);
+  }
+  return (await res.json()) as T;
+}
+
+/** UUID v4. `crypto.randomUUID` sólo existe en contextos seguros (https/localhost). */
+export function uuid(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export function query(params: Record<string, string | number | null | undefined>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {

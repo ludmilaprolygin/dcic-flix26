@@ -91,3 +91,25 @@ export interface Recommendations {
 export interface SimilarMovies {
   items: MovieSummary[];
 }
+
+/**
+ * POST /api/movies/:id/reviews (header `Idempotency-Key`: UUID v4)
+ * Voto + reseña en una sola interacción. El backend valida, publica
+ * `interaction.created` en RabbitMQ y responde 202 sin escribir en `reviews`;
+ * el ingest-worker la persiste después. Usa la clave como `eventId`.
+ * Errores: 400 (datos inválidos), 404 (película inexistente), 409/503 (el
+ * sistema todavía no está en `READY`).
+ */
+export interface InteractionInput {
+  userId: string;
+  /** Entero de 1 a 5. */
+  rating: number;
+  /** Puede ser vacío. */
+  comment: string;
+}
+
+/** Respuesta 202 de POST /api/movies/:id/reviews. */
+export interface InteractionAccepted {
+  eventId: string;
+  status: "accepted";
+}

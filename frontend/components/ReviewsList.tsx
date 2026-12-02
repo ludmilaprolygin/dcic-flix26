@@ -10,7 +10,20 @@ import type { Paginated, Review } from "@/lib/types";
 
 const PAGE_SIZE = 10;
 
-export function ReviewsList({ movieId }: { movieId: string }) {
+interface Props {
+  movieId: string;
+  /** Reseña aceptada por el backend que el ingest-worker todavía no persistió. */
+  pending?: Review | null;
+  /** Al cambiar, recarga la primera página en segundo plano. */
+  refreshKey?: number;
+  /** Se llama cuando la reseña pendiente ya aparece en el listado. */
+  onSynced?: () => void;
+}
+
+const sameReview = (a: Review, b: Review) =>
+  a.userId === b.userId && a.rating === b.rating && a.comment.trim() === b.comment.trim();
+
+export function ReviewsList({ movieId, pending = null, refreshKey = 0, onSynced }: Props) {
   const { user } = useActiveUser();
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Review[]>([]);
@@ -18,6 +31,13 @@ export function ReviewsList({ movieId }: { movieId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [seenRefresh, setSeenRefresh] = useState(refreshKey);
+
+  // Recarga en segundo plano: vuelve a la primera página sin skeletons.
+  if (refreshKey !== seenRefresh) {
+    setSeenRefresh(refreshKey);
+    setPage(1);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,7 +56,12 @@ export function ReviewsList({ movieId }: { movieId: string }) {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [movieId, page, retry]);
+  }, [movieId, page, retry, refreshKey]);
+
+  const synced = pending !== null && items.some((r) => sameReview(r, pending));
+  useEffect(() => {
+    if (synced) onSynced?.();
+  }, [synced, onSynced]);
 
   const more = (next: () => void) => {
     setLoading(true);
@@ -44,14 +69,33 @@ export function ReviewsList({ movieId }: { movieId: string }) {
     next();
   };
 
-  if (!loading && !error && items.length === 0) {
+  // Mientras se procesa, la reseña nueva reemplaza a la anterior del mismo
+  // usuario (como máximo un voto vigente por usuario y película).
+  const visible = pending && !synced ? items.filter((r) => r.userId !== pending.userId) : items;
+
+  if (!loading && !error && items.length === 0 && !pending) {
     return <p className="reviews__empty">Todavía nadie reseñó esta película.</p>;
   }
 
   return (
     <div className="reviews">
       <ul className="reviews__list">
-        {items.map((review) => {
+        {pending && !synced && (
+          <li className="review review--mine review--pending">
+            <Avatar id={pending.userId} name={pending.userName} size={44} />
+            <div className="review__body">
+              <div className="review__head">
+                <span className="review__author">
+                  {pending.userName ?? pending.userId}
+                  <span className="review__mine-tag">Procesando…</span>
+                </span>
+                {pending.rating !== null && <Stars value={pending.rating} size="sm" />}
+              </div>
+              {pending.comment && <p className="review__comment">{pending.comment}</p>}
+            </div>
+          </li>
+        )}
+        {visible.map((review) => {
           const mine = user?.id === review.userId;
           const date = review.createdAt ? formatDate(review.createdAt) : "";
           return (
