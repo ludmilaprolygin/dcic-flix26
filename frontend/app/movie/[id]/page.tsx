@@ -6,7 +6,7 @@ import { BackendUnavailable } from "@/components/BackendUnavailable";
 import { PosterImage } from "@/components/PosterImage";
 import { CommunityBadge, ImdbBadge } from "@/components/Ratings";
 import { SimilarRow } from "@/components/Recommendations";
-import { ReviewsList } from "@/components/ReviewsList";
+import { ReviewsSection } from "@/components/ReviewsSection";
 import { BackendError, backendGet } from "@/lib/backend";
 import { formatDate, formatRuntime } from "@/lib/format";
 import type { MovieDetail } from "@/lib/types";
@@ -116,7 +116,7 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
           Reseñas de la comunidad
           {movie.reviews.count > 0 && <span className="detail__count">{movie.reviews.count.toLocaleString("es-AR")}</span>}
         </h2>
-        <ReviewsList movieId={movie.id} />
+        <ReviewsSection movieId={movie.id} />
       </section>
     </article>
   );

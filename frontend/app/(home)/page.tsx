@@ -85,7 +85,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                 </li>
               ))}
             </ul>
-            <Pagination page={page} totalPages={movies.totalPages} genre={genre} q={q} sort={sort} />
+            <Pagination
+              page={page}
+              totalPages={movies.totalPages}
+              basePath="/"
+              params={keep}
+              anchor="catalogo"
+              label="Paginación del catálogo"
+            />
           </>
         )}
       </section>
