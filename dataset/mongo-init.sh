@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
-echo "========================================="
+echo "==============================================="
 echo "Inicializando Base de Datos peliculas-proyectos"
-echo "========================================="
+echo "==============================================="
 
 gunzip -k -f /docker-entrypoint-initdb.d/movies.json.gz
 gunzip -k -f /docker-entrypoint-initdb.d/reviews.json.gz
