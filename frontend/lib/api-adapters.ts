@@ -89,9 +89,10 @@ export function normalizeMovieDetail(raw: unknown): MovieDetail {
   const r = isObject(raw) ? raw : {};
   const wrapped = isObject(r.movie);
   const m = wrapped ? (r.movie as Raw) : r;
-  // Envuelto, `reviews` es la lista de reseñas: el total sale de la paginación.
+  // Envuelto, `r.reviews` es la lista de reseñas y las estadísticas vienen en
+  // `movie.reviews`; si faltan, el total sale de la paginación.
   const stats = wrapped
-    ? normalizeStats(undefined, normalizePage(r, (x) => x, r.reviews).total)
+    ? normalizeStats(m.reviews, normalizePage(r, (x) => x, r.reviews).total)
     : normalizeStats(m.reviews, num(m.num_mflix_comments) ?? 0);
   return {
     ...normalizeMovieSummary(m),

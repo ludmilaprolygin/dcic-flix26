@@ -6,7 +6,15 @@ import {
   type InteractionCreatedEvent
 } from "../lib/interaction-publisher.js";
 import {
-  movieListQuerySchema,
+  catalogQuerySchema,
+  createAllReviewStats,
+  EMPTY_REVIEW_STATS,
+  findMoviePage,
+  reviewStatsFor,
+  serializeImdb,
+  summariesWithStats
+} from "../lib/catalog.js";
+import {
   paginationMetadata,
   paginationQuerySchema,
   queryError
@@ -36,14 +44,6 @@ type LifecycleDocument = Document & {
   phase?: unknown;
 };
 
-const movieSummaryProjection = {
-  title: 1,
-  poster: 1,
-  genres: 1,
-  plot: 1,
-  year: 1
-};
-
 const reviewProjection = {
   userId: 1,
   user_id: 1,
@@ -57,17 +57,6 @@ const reviewProjection = {
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function serializeMovieSummary(movie: Document) {
-  return {
-    id: String(movie._id),
-    title: movie.title,
-    poster: movie.poster,
-    genres: movie.genres,
-    plot: movie.plot,
-    year: movie.year
-  };
 }
 
 function serializeReview(review: Document) {
@@ -96,14 +85,15 @@ export function registerMovieRoutes(
   const movies = db.collection<Document>("movies");
   const reviews = db.collection<Document>("reviews");
   const systemStatus = db.collection<LifecycleDocument>("system_status");
+  const allReviewStats = createAllReviewStats(reviews);
 
   app.get("/api/movies", async (request, reply) => {
-    const parsedQuery = movieListQuerySchema.safeParse(request.query);
+    const parsedQuery = catalogQuerySchema.safeParse(request.query);
     if (!parsedQuery.success) {
       return reply.code(400).send(queryError(parsedQuery.error.issues));
     }
 
-    const { page, limit, genre, search } = parsedQuery.data;
+    const { page, limit, genre, search, sort } = parsedQuery.data;
     const filter: Filter<Document> = {};
 
     if (genre) {
@@ -115,16 +105,11 @@ export function registerMovieRoutes(
 
     const [totalItems, results] = await Promise.all([
       movies.countDocuments(filter),
-      movies
-        .find(filter, { projection: movieSummaryProjection })
-        .sort({ title: 1, _id: 1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .toArray()
+      findMoviePage(movies, filter, sort, (page - 1) * limit, limit, allReviewStats)
     ]);
 
     return {
-      items: results.map(serializeMovieSummary),
+      items: await summariesWithStats(reviews, results),
       pagination: paginationMetadata(page, limit, totalItems)
     };
   });
@@ -162,19 +147,25 @@ export function registerMovieRoutes(
         { movieId: movieId.toHexString() }
       ]
     };
-    const [totalItems, movieReviews] = await Promise.all([
+    const [totalItems, movieReviews, stats] = await Promise.all([
       reviews.countDocuments(reviewFilter),
       reviews
         .find(reviewFilter, { projection: reviewProjection })
         .sort({ createdAt: -1, date: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
-        .toArray()
+        .toArray(),
+      reviewStatsFor(reviews, [movieId])
     ]);
     const { _id, ...movieDetails } = movie;
 
     return {
-      movie: { id: String(_id), ...movieDetails },
+      movie: {
+        id: String(_id),
+        ...movieDetails,
+        imdb: { ...movieDetails.imdb, ...serializeImdb(movieDetails.imdb) },
+        reviews: stats.get(movieId.toHexString()) ?? EMPTY_REVIEW_STATS
+      },
       reviews: movieReviews.map(serializeReview),
       pagination: paginationMetadata(page, limit, totalItems)
     };
