@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { useI18n } from "@/components/LanguageProvider";
 import { useActiveUser } from "@/components/UserProvider";
+import { normalizePage, normalizeUser } from "@/lib/api-adapters";
 import { apiGet, query } from "@/lib/client-api";
 import type { Paginated, UserProfile } from "@/lib/types";
 
@@ -49,7 +50,8 @@ function PickerDialog({
 
   useEffect(() => {
     const controller = new AbortController();
-    apiGet<Paginated<UserProfile>>(`/api/users${query({ q: term, page, limit: PAGE_SIZE })}`, controller.signal)
+    apiGet<unknown>(`/api/users${query({ q: term, search: term, page, limit: PAGE_SIZE })}`, controller.signal)
+      .then((raw) => normalizePage(raw, normalizeUser))
       .then((data) => {
         setItems((prev) => (page === 1 ? data.items : [...prev, ...data.items]));
         setLoad({ status: "ok", data });

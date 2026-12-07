@@ -49,9 +49,9 @@
 ## 6. Auditoría y `/audit`
 
 - [ ] 6.1 Persistir `audit_runs` (métricas macro) y `audit_details` (antes/después, motivo, origen) desde el agente; verificar con `mongosh` que ambas colecciones se pueblan.
-- [ ] 6.2 Implementar `audit-service` read-only con resumen y detalle paginado/filtrable; verificar con `curl` que responde métricas y detalles.
+- [X] 6.2 Implementar `audit-service` read-only con resumen y detalle paginado/filtrable; verificar con `curl` que responde métricas y detalles.
 - [X] 6.3 Exponer el proxy de auditoría en `backend`; verificar que el frontend obtiene datos a través del backend.
-- [ ] 6.4 Construir la ruta oculta `/audit` (sin enlace en nav) con tablero macro e inspección de detalles; verificar acceso directo, ausencia de enlace público y visualización de antes/después.
+- [X] 6.4 Construir la ruta oculta `/audit` (sin enlace en nav) con tablero macro e inspección de detalles; verificar acceso directo, ausencia de enlace público y visualización de antes/después.
 
 ## 7. LLM: sentimiento y fallback
 
@@ -66,7 +66,7 @@
 - [ ] 8.3 Persistir artefactos en `rec_artifacts` y cargarlos en arranque tibio; verificar que un reinicio queda operativo en pocos segundos sin reentrenar.
 - [ ] 8.4 Agregar benchmark de latencia y verificar `< 100 ms` para ambos endpoints con carga concurrente.
 - [ ] 8.5 Implementar respaldo para usuarios sin historial y películas sin vecinos; verificar que no devuelven error.
-- [ ] 8.6 Conectar las secciones "Recomendadas para vos" y "Películas similares" del frontend al backend; verificar que se habilitan sólo en `READY`.
+- [X] 8.6 Conectar las secciones "Recomendadas para vos" y "Películas similares" del frontend al backend; verificar que se habilitan sólo en `READY`.
 
 ## 9. LLM en la UX (valor agregado)
 

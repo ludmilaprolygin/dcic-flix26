@@ -27,9 +27,15 @@ export async function apiPost<T>(
   if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
   const res = await fetch(path, { method: "POST", headers, body: JSON.stringify(body), signal });
   if (!res.ok) {
-    // El backend responde `{ error: string }`; si no, mensaje genérico.
-    const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
-    const message = typeof data?.error === "string" ? data.error : `Error ${res.status} al enviar a ${path}`;
+    // El backend responde `{ error: código, message: texto legible }`; se
+    // prefiere el texto, después el código y, si no, un mensaje genérico.
+    const data = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
+    const message =
+      typeof data?.message === "string"
+        ? data.message
+        : typeof data?.error === "string"
+          ? data.error
+          : `Error ${res.status} al enviar a ${path}`;
     throw new ApiError(res.status, message);
   }
   // Un 202/204 puede venir sin cuerpo: la aceptación la da el status, no el JSON.

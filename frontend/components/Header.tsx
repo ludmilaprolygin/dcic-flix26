@@ -9,10 +9,12 @@ import { Avatar } from "@/components/Avatar";
 import { useContentLanguage, useI18n } from "@/components/LanguageProvider";
 import { LogoMark } from "@/components/Logo";
 import { useActiveUser } from "@/components/UserProvider";
+import { isAuditPath } from "@/lib/audit";
 import { LANGUAGES, isContentLanguage } from "@/lib/languages";
 
 export function Header() {
   const { t } = useI18n();
+  const internal = isAuditPath(usePathname());
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export function Header() {
         <Suspense fallback={<span className="search" aria-hidden="true" />}>
           <SearchBox />
         </Suspense>
-        <LanguageSelect />
+        {!internal && <LanguageSelect />}
         <ProfileButton />
       </div>
     </header>

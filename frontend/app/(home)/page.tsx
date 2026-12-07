@@ -6,6 +6,7 @@ import { MovieCard } from "@/components/MovieCard";
 import { Pagination } from "@/components/Pagination";
 import { RecommendedRow } from "@/components/Recommendations";
 import { SortSelect } from "@/components/SortSelect";
+import { FALLBACK_GENRES, normalizeGenres, normalizeMovieSummary, normalizePage } from "@/lib/api-adapters";
 import { backendGet } from "@/lib/backend";
 import { query } from "@/lib/client-api";
 import { getI18n } from "@/lib/i18n/server";
@@ -34,13 +35,21 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   // Parámetros que se conservan en todos los links del catálogo.
   const keep = { genre, q, sort: sortParam(sort) };
 
+  // Sin `GET /api/genres` en el backend, los chips usan la lista de respaldo:
+  // no tener géneros no debe tumbar el catálogo.
+  const genresRequest = backendGet<unknown>("/api/genres")
+    .then(normalizeGenres)
+    .catch(() => [] as string[]);
   let genres: GenreList;
   let movies: Paginated<MovieSummary>;
   try {
-    [genres, movies] = await Promise.all([
-      backendGet<GenreList>("/api/genres"),
-      backendGet<Paginated<MovieSummary>>(`/api/movies${query({ page, limit: PAGE_SIZE, genre, q, sort })}`),
+    // `search` es el nombre que usa el backend; `q` se mantiene por compatibilidad.
+    const [genreItems, rawMovies] = await Promise.all([
+      genresRequest,
+      backendGet<unknown>(`/api/movies${query({ page, limit: PAGE_SIZE, genre, q, search: q, sort })}`),
     ]);
+    genres = { items: genreItems.length > 0 ? genreItems : FALLBACK_GENRES };
+    movies = normalizePage(rawMovies, normalizeMovieSummary);
   } catch {
     return <BackendUnavailable retryHref={`/${query({ ...keep, page: page > 1 ? page : null })}`} />;
   }
