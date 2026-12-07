@@ -20,6 +20,12 @@ The response contains `items` and `pagination` (`page`, `pageSize`, `totalItems`
 the same `page` and `limit` parameters to paginate reviews. Both malformed and
 unknown movie IDs return `404`.
 
+`POST /api/movies/:id/reviews` accepts `{ userId, rating, comment }` and requires
+an `Idempotency-Key` UUID v4 header. It returns `202` after RabbitMQ confirms
+the durable `interaction.created` event; it does not write to `reviews`.
+Invalid input returns `400`, an unknown movie returns `404`, a non-ready system
+returns `409`, and unavailable status or broker returns `503`.
+
 ## System status
 
 `GET /api/status` returns the lifecycle phase and current progress from the
