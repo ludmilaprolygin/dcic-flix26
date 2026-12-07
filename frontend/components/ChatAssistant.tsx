@@ -227,7 +227,7 @@ export function ChatAssistant() {
             <p className="chat__notice" role="status">
               {status?.llm
                 ? "Estamos cargando el catálogo; el asistente estará listo en unos segundos."
-                : "El asistente se está preparando (puede estar descargando el modelo). Podés intentar igual."}
+                : "El asistente se está preparando. Podés intentar igual."}
             </p>
           )}
 
