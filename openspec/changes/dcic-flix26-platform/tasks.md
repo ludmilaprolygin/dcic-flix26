@@ -15,15 +15,15 @@
 
 - [X] 2.1 Agregar los scripts de inicialización en `dataset/` para `/docker-entrypoint-initdb.d/`; verificar que un volumen vacío carga `movies` y `reviews` sin pasos manuales.
 - [X] 2.2 Crear índices (título, género, año, `reviews(userId,movieId)` único); verificar con `mongosh` que los índices existen y las consultas los usan.
-- [ ] 2.3 Implementar en `backend` los endpoints de listado, filtro por género y búsqueda por título; verificar con `curl` que devuelven páginas correctas.
-- [ ] 2.4 Implementar el endpoint de detalle de película con reseñas históricas; verificar que un id válido devuelve ficha+reseñas y un id inválido devuelve 404.
-- [ ] 2.5 Implementar el endpoint de usuarios `usr_0001`..`usr_2000` con búsqueda/paginación; verificar con `curl` que responde la lista esperada.
-- [ ] 2.6 Construir en `frontend` (Next.js) la grilla de catálogo, filtros, búsqueda, ficha de detalle, listado de reseñas y selector de usuario; verificar navegación manual sin errores de consola.
+- [X] 2.3 Implementar en `backend` los endpoints de listado, filtro por género y búsqueda por título; verificar con `curl` que devuelven páginas correctas.
+- [X] 2.4 Implementar el endpoint de detalle de película con reseñas históricas; verificar que un id válido devuelve ficha+reseñas y un id inválido devuelve 404.
+- [X] 2.5 Implementar el endpoint de usuarios `usr_0001`..`usr_2000` con búsqueda/paginación; verificar con `curl` que responde la lista esperada.
+- [X] 2.6 Construir en `frontend` (Next.js) la grilla de catálogo, filtros, búsqueda, ficha de detalle, listado de reseñas y selector de usuario; verificar navegación manual sin errores de consola.
 
 ## 3. Estado del sistema y gating
 
 - [ ] 3.1 Crear la colección `system_status` y las transiciones `BOOTSTRAPPING → CLEANING → INDEXING → READY`; verificar que el documento refleja la fase con `mongosh`.
-- [ ] 3.2 Implementar `GET /api/status` en `backend`; verificar que devuelve la fase actual y el progreso.
+- [X] 3.2 Implementar `GET /api/status` en `backend`; verificar que devuelve la fase actual y el progreso.
 - [X] 3.3 Implementar en `frontend` el banner de estado transitorio y el polling a `/api/status`; verificar que se muestra durante fases no listas.
 - [X] 3.4 Aplicar gating: recomendaciones en espera y formulario de voto deshabilitado cuando no está `READY`; verificar manualmente en cold start que el catálogo y reseñas siguen navegables.
 - [X] 3.5 Verificar el desbloqueo automático al pasar a `READY` sin recargar la página.
