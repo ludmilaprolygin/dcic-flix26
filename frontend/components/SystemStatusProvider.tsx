@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { apiGet } from "@/lib/client-api";
-import type { SystemPhase, SystemStatus } from "@/lib/types";
+import type { SystemStatus } from "@/lib/types";
 
 // Estado del ciclo de vida (`/api/status`) compartido por toda la app. Hace
 // polling cada ~2 s mientras el sistema no está listo; en READY baja la
@@ -12,13 +12,6 @@ import type { SystemPhase, SystemStatus } from "@/lib/types";
 const POLL_PENDING_MS = 2000;
 const POLL_READY_MS = 30000;
 const POLL_ERROR_MS = 5000;
-
-export const PHASE_LABEL: Record<SystemPhase, string> = {
-  BOOTSTRAPPING: "Iniciando servicios",
-  CLEANING: "Curando el catálogo",
-  INDEXING: "Entrenando el recomendador",
-  READY: "Listo",
-};
 
 interface SystemStatusValue {
   /** `null` mientras no hubo una respuesta válida. */

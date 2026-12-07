@@ -9,7 +9,8 @@ import { SimilarRow } from "@/components/Recommendations";
 import { ReviewsSection } from "@/components/ReviewsSection";
 import { TranslatedText } from "@/components/TranslatedText";
 import { BackendError, backendGet } from "@/lib/backend";
-import { formatDate, formatRuntime } from "@/lib/format";
+import { formatRuntime } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
 import type { MovieDetail } from "@/lib/types";
 
 type Result = { movie: MovieDetail } | { unavailable: true };
@@ -34,6 +35,7 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
   const result = await loadMovie(id);
   if (!("movie" in result)) return <BackendUnavailable retryHref={`/movie/${encodeURIComponent(id)}`} />;
   const { movie } = result;
+  const { t, num, date, genre } = await getI18n();
 
   const plot = movie.fullplot ?? movie.plot;
   // Se preservan en la traducción: el título y los nombres de la ficha.
@@ -41,12 +43,12 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
   const meta = [movie.year, movie.runtime ? formatRuntime(movie.runtime) : null, movie.rated].filter(Boolean);
   const facts: [string, string][] = (
     [
-      ["Dirección", movie.directors.join(", ")],
-      ["Guion", movie.writers.slice(0, 4).join(", ")],
-      ["Estreno", movie.released ? formatDate(movie.released) : ""],
-      ["Idiomas", movie.languages.join(", ")],
-      ["Países", movie.countries.join(", ")],
-      ["Premios", movie.awards ?? ""],
+      [t("movie.director"), movie.directors.join(", ")],
+      [t("movie.writers"), movie.writers.slice(0, 4).join(", ")],
+      [t("movie.released"), movie.released ? date(movie.released) : ""],
+      [t("movie.languages"), movie.languages.join(", ")],
+      [t("movie.countries"), movie.countries.join(", ")],
+      [t("movie.awards"), movie.awards ?? ""],
     ] as [string, string][]
   ).filter(([, value]) => value);
 
@@ -62,7 +64,7 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
         </div>
         <div className="detail__info">
           <Link href="/" className="detail__back">
-            ← Volver al catálogo
+            ← {t("common.backToCatalog")}
           </Link>
           <h1 className="detail__title">{movie.title}</h1>
           <p className="detail__meta">{meta.join(" · ")}</p>
@@ -71,7 +73,7 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
               {movie.genres.map((g) => (
                 <li key={g}>
                   <Link href={`/?genre=${encodeURIComponent(g)}`} className="chip">
-                    {g}
+                    {genre(g)}
                   </Link>
                 </li>
               ))}
@@ -97,7 +99,7 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
 
       {movie.cast.length > 0 && (
         <section className="detail__section">
-          <h2>Reparto</h2>
+          <h2>{t("movie.cast")}</h2>
           <ul className="cast">
             {movie.cast.map((name) => (
               <li key={name} className="cast__item">
@@ -117,8 +119,8 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
 
       <section className="detail__section" id="resenas">
         <h2>
-          Reseñas de la comunidad
-          {movie.reviews.count > 0 && <span className="detail__count">{movie.reviews.count.toLocaleString("es-AR")}</span>}
+          {t("movie.reviews")}
+          {movie.reviews.count > 0 && <span className="detail__count">{num(movie.reviews.count)}</span>}
         </h2>
         <ReviewsSection movieId={movie.id} keep={names} />
       </section>

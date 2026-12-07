@@ -1,12 +1,14 @@
 import Link from "next/link";
+import { getI18n } from "@/lib/i18n/server";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { t } = await getI18n();
   return (
     <section className="state">
-      <h1>No encontramos lo que buscabas</h1>
-      <p>La película no existe o el enlace es incorrecto.</p>
+      <h1>{t("notFound.title")}</h1>
+      <p>{t("notFound.text")}</p>
       <Link href="/" className="btn btn--primary">
-        Volver al catálogo
+        {t("common.backToCatalog")}
       </Link>
     </section>
   );

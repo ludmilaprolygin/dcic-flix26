@@ -1,6 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { query } from "@/lib/client-api";
+import { getI18n } from "@/lib/i18n/server";
 
 // Paginación por URL (?page=N): cada página es navegable y compartible.
 // `params` son los filtros que se conservan; `anchor` lleva a la lista.
@@ -22,7 +23,7 @@ function pageItems(page: number, total: number): Item[] {
   return items;
 }
 
-export function Pagination({
+export async function Pagination({
   page,
   totalPages,
   basePath,
@@ -38,6 +39,7 @@ export function Pagination({
   label: string;
 }) {
   if (totalPages <= 1) return null;
+  const { t, num } = await getI18n();
   const href = (p: number) => `${basePath}${query({ ...params, page: p > 1 ? p : null })}#${anchor}`;
 
   return (
@@ -46,11 +48,11 @@ export function Pagination({
         <li>
           {page > 1 ? (
             <Link href={href(page - 1)} className="pagination__step" rel="prev">
-              ‹ <span className="pagination__step-label">Anterior</span>
+              ‹ <span className="pagination__step-label">{t("pagination.prev")}</span>
             </Link>
           ) : (
             <span className="pagination__step" aria-disabled="true">
-              ‹ <span className="pagination__step-label">Anterior</span>
+              ‹ <span className="pagination__step-label">{t("pagination.prev")}</span>
             </span>
           )}
         </li>
@@ -65,9 +67,9 @@ export function Pagination({
                 href={href(item)}
                 className={`pagination__page${item === page ? " pagination__page--active" : ""}`}
                 aria-current={item === page ? "page" : undefined}
-                aria-label={`Página ${item}`}
+                aria-label={t("pagination.page", { n: item })}
               >
-                {item.toLocaleString("es-AR")}
+                {num(item)}
               </Link>
             </li>
           ),
@@ -75,11 +77,11 @@ export function Pagination({
         <li>
           {page < totalPages ? (
             <Link href={href(page + 1)} className="pagination__step" rel="next">
-              <span className="pagination__step-label">Siguiente</span> ›
+              <span className="pagination__step-label">{t("pagination.next")}</span> ›
             </Link>
           ) : (
             <span className="pagination__step" aria-disabled="true">
-              <span className="pagination__step-label">Siguiente</span> ›
+              <span className="pagination__step-label">{t("pagination.next")}</span> ›
             </span>
           )}
         </li>
@@ -90,12 +92,12 @@ export function Pagination({
           value ? <input key={name} type="hidden" name={name} value={value} /> : null,
         )}
         <label>
-          Ir a la página
+          {t("pagination.jump")}
           <input type="number" name="page" min={1} max={totalPages} placeholder={String(page)} required />
         </label>
-        <span className="muted">de {totalPages.toLocaleString("es-AR")}</span>
+        <span className="muted">{t("pagination.of", { total: totalPages })}</span>
         <button type="submit" className="btn btn--ghost">
-          Ir
+          {t("pagination.go")}
         </button>
       </Form>
     </nav>

@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { PHASE_LABEL, useSystemStatus } from "@/components/SystemStatusProvider";
+import { useI18n } from "@/components/LanguageProvider";
+import { useSystemStatus } from "@/components/SystemStatusProvider";
 import { useActiveUser } from "@/components/UserProvider";
 import { ApiError, apiPost, uuid } from "@/lib/client-api";
+import type { I18n } from "@/lib/i18n";
 import type { InteractionAccepted, InteractionInput, Review } from "@/lib/types";
 
 // Voto (1–5) + reseña en una sola acción. El POST sólo espera el 202 del
@@ -11,7 +13,7 @@ import type { InteractionAccepted, InteractionInput, Review } from "@/lib/types"
 // ingest-worker en segundo plano, así que la UI nunca queda bloqueada.
 
 export const COMMENT_MAX = 2000;
-const RATING_LABEL = ["", "Mala", "Regular", "Buena", "Muy buena", "Excelente"];
+const RATINGS = [1, 2, 3, 4, 5] as const;
 
 type SendState =
   | { kind: "idle" }
@@ -19,22 +21,23 @@ type SendState =
   | { kind: "accepted" }
   | { kind: "error"; message: string; retryable: boolean };
 
-function errorMessage(err: unknown): { message: string; retryable: boolean } {
+function errorMessage(err: unknown, t: I18n["t"]): { message: string; retryable: boolean } {
   if (err instanceof ApiError) {
     if (err.status === 409) {
-      return { message: "El catálogo todavía se está curando. Probá de nuevo en unos minutos.", retryable: true };
+      return { message: t("reviewForm.err409"), retryable: true };
     }
     if (err.status === 503) {
-      return { message: "Las reseñas no están disponibles en este momento. Probá de nuevo en unos segundos.", retryable: true };
+      return { message: t("reviewForm.err503"), retryable: true };
     }
     if (err.status === 400 || err.status === 404 || err.status === 422) {
       return { message: err.message, retryable: false };
     }
   }
-  return { message: "No pudimos enviar tu reseña. Revisá tu conexión e intentá de nuevo.", retryable: true };
+  return { message: t("reviewForm.errNetwork"), retryable: true };
 }
 
 export function ReviewForm({ movieId, onAccepted }: { movieId: string; onAccepted: (review: Review) => void }) {
+  const { t, tn } = useI18n();
   const { user, openPicker } = useActiveUser();
   const { status, ready, refresh } = useSystemStatus();
   const [rating, setRating] = useState(0);
@@ -95,7 +98,7 @@ export function ReviewForm({ movieId, onAccepted }: { movieId: string; onAccepte
       // El backend rechaza con 409/503 si el catálogo dejó de estar READY:
       // refrescar el estado ya deshabilita el formulario sin esperar al polling.
       if (err instanceof ApiError && (err.status === 409 || err.status === 503)) refresh();
-      setState({ kind: "error", ...errorMessage(err) });
+      setState({ kind: "error", ...errorMessage(err, t) });
     }
   };
 
@@ -106,27 +109,27 @@ export function ReviewForm({ movieId, onAccepted }: { movieId: string; onAccepte
       {!ready && (
         <p className="review-form__notice" role="status">
           <span className="review-form__spinner" aria-hidden="true" />
-          Las reseñas se habilitan cuando el catálogo esté listo
-          {status && status.phase !== "READY" && <> · {PHASE_LABEL[status.phase]}</>}
+          {t("reviewForm.notReady")}
+          {status && status.phase !== "READY" && <> · {t(`phase.${status.phase}`)}</>}
           {status?.progress?.percent != null && <> ({Math.round(status.progress.percent)}%)</>}
         </p>
       )}
       {ready && user === null && (
         <p className="review-form__notice">
-          Elegí un perfil para reseñar.{" "}
+          {t("reviewForm.pickProfile")}{" "}
           <button type="button" className="link-btn" onClick={openPicker}>
-            Elegir perfil
+            {t("reviewForm.pickProfileButton")}
           </button>
         </p>
       )}
 
       <fieldset className="review-form__rating" disabled={disabled} aria-describedby={ratingInvalid ? "rating-error" : undefined}>
         <legend>
-          Tu calificación
-          {user && <span className="muted"> como {user.name ?? user.id}</span>}
+          {t("reviewForm.yourRating")}
+          {user && <span className="muted"> {t("reviewForm.as", { name: user.name ?? user.id })}</span>}
         </legend>
         <div className="star-picker" onMouseLeave={() => setHover(0)}>
-          {[1, 2, 3, 4, 5].map((n) => (
+          {RATINGS.map((n) => (
             <label key={n} className={`star-picker__star${n <= shown ? " star-picker__star--on" : ""}`} onMouseEnter={() => setHover(n)}>
               <input
                 type="radio"
@@ -138,29 +141,29 @@ export function ReviewForm({ movieId, onAccepted }: { movieId: string; onAccepte
               />
               <span aria-hidden="true">★</span>
               <span className="sr-only">
-                {n} {n === 1 ? "estrella" : "estrellas"} ({RATING_LABEL[n]})
+                {tn("reviewForm.stars", n)} ({t(`rating.${n}`)})
               </span>
             </label>
           ))}
           <span className="star-picker__label" aria-hidden="true">
-            {shown ? RATING_LABEL[shown] : ""}
+            {shown ? t(`rating.${shown as (typeof RATINGS)[number]}`) : ""}
           </span>
         </div>
         {ratingInvalid && (
           <p id="rating-error" className="review-form__error">
-            Elegí una calificación de 1 a 5 estrellas.
+            {t("reviewForm.ratingError")}
           </p>
         )}
       </fieldset>
 
       <label className="review-form__field">
-        <span className="sr-only">Tu reseña</span>
+        <span className="sr-only">{t("reviewForm.yourReview")}</span>
         <textarea
           value={comment}
           onChange={(e) => edit(() => setComment(e.target.value))}
           maxLength={COMMENT_MAX}
           rows={4}
-          placeholder="¿Qué te pareció? (opcional)"
+          placeholder={t("reviewForm.placeholder")}
           disabled={disabled}
         />
         <span className="review-form__count muted">
@@ -170,11 +173,15 @@ export function ReviewForm({ movieId, onAccepted }: { movieId: string; onAccepte
 
       <div className="review-form__actions">
         <button type="submit" className="btn btn--primary" disabled={disabled}>
-          {sending ? "Enviando…" : state.kind === "error" && state.retryable ? "Reintentar" : "Publicar reseña"}
+          {sending
+            ? t("reviewForm.sending")
+            : state.kind === "error" && state.retryable
+              ? t("common.retry")
+              : t("reviewForm.publish")}
         </button>
         <div aria-live="polite" className="review-form__feedback">
           {state.kind === "accepted" && (
-            <p className="review-form__ok">¡Recibimos tu reseña! Se publica en unos segundos.</p>
+            <p className="review-form__ok">{t("reviewForm.accepted")}</p>
           )}
           {state.kind === "error" && <p className="review-form__error">{state.message}</p>}
         </div>

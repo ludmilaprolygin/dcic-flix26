@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { useI18n } from "@/components/LanguageProvider";
 import { Stars } from "@/components/Ratings";
 import { TranslatedText } from "@/components/TranslatedText";
 import { useActiveUser } from "@/components/UserProvider";
 import { apiGet, query } from "@/lib/client-api";
-import { formatDate } from "@/lib/format";
 import type { Paginated, Review } from "@/lib/types";
 
 const PAGE_SIZE = 10;
@@ -29,6 +29,7 @@ const sameReview = (a: Review, b: Review) =>
   a.userId === b.userId && a.rating === b.rating && a.comment.trim() === b.comment.trim();
 
 export function ReviewsList({ movieId, keep, pending = null, pendingStale = false, refreshKey = 0, onSynced }: Props) {
+  const { t, date: formatDate, num } = useI18n();
   const { user } = useActiveUser();
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Review[]>([]);
@@ -79,7 +80,7 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
   const visible = pending && !synced ? items.filter((r) => r.userId !== pending.userId) : items;
 
   if (!loading && !error && items.length === 0 && !pending) {
-    return <p className="reviews__empty">Todavía nadie reseñó esta película.</p>;
+    return <p className="reviews__empty">{t("reviews.empty")}</p>;
   }
 
   return (
@@ -92,14 +93,14 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
               <div className="review__head">
                 <span className="review__author">
                   {pending.userName ?? pending.userId}
-                  <span className="review__mine-tag">{pendingStale ? "En cola" : "Procesando…"}</span>
+                  <span className="review__mine-tag">{pendingStale ? t("reviews.queued") : t("reviews.processing")}</span>
                 </span>
                 {pending.rating !== null && <Stars value={pending.rating} size="sm" />}
               </div>
               {pending.comment && <p className="review__comment">{pending.comment}</p>}
               {pendingStale && (
                 <p className="review__pending-note muted">
-                  Tu reseña fue aceptada pero todavía no se publicó. Va a aparecer cuando termine de procesarse.
+                  {t("reviews.staleNote")}
                 </p>
               )}
             </div>
@@ -115,7 +116,7 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
                 <div className="review__head">
                   <span className="review__author">
                     {review.userName ?? review.userId}
-                    {mine && <span className="review__mine-tag">Tu reseña</span>}
+                    {mine && <span className="review__mine-tag">{t("reviews.mine")}</span>}
                   </span>
                   {review.rating !== null && <Stars value={review.rating} size="sm" />}
                   {date && <time dateTime={review.createdAt ?? undefined}>{date}</time>}
@@ -139,9 +140,9 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
 
       {error ? (
         <div className="reviews__footer">
-          <p>No se pudieron cargar las reseñas.</p>
+          <p>{t("reviews.loadError")}</p>
           <button className="btn btn--ghost" onClick={() => more(() => setRetry((n) => n + 1))}>
-            Reintentar
+            {t("common.retry")}
           </button>
         </div>
       ) : (
@@ -150,10 +151,10 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
         meta.page < meta.totalPages && (
           <div className="reviews__footer">
             <span className="muted">
-              Mostrando {items.length} de {meta.total.toLocaleString("es-AR")}
+              {t("reviews.showing", { shown: num(items.length), total: meta.total })}
             </span>
             <button className="btn btn--ghost" onClick={() => more(() => setPage((p) => p + 1))}>
-              Ver más reseñas
+              {t("reviews.more")}
             </button>
           </div>
         )
