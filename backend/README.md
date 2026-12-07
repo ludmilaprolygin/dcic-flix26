@@ -33,6 +33,12 @@ returns `409`, and unavailable status or broker returns `503`.
 `percent` and `detail`; it is `null` once the phase is `READY`. The endpoint
 returns `503` until the lifecycle document has been initialized.
 
+## Audit proxy
+
+`GET /api/audit/summary` and `GET /api/audit/details?page&limit&rule&source`
+proxy read-only requests to `AUDIT_SERVICE_URL`. Detail filters are validated
+by the backend; unavailable audit-service responses return `503`.
+
 ## Users
 
 `GET /api/users` returns synthetic IDs from `usr_0001` through `usr_2000`. It

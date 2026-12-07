@@ -1,6 +1,7 @@
 import cors from "@fastify/cors";
 import Fastify from "fastify";
 import type { Db } from "mongodb";
+import { registerAuditRoutes } from "./routes/audit.js";
 import { registerChatRoutes } from "./routes/chat.js";
 import { registerMovieRoutes } from "./routes/movies.js";
 import { registerStatusRoutes } from "./routes/status.js";
@@ -12,6 +13,7 @@ export function createApp(db: Db) {
 
   app.register(cors, { origin: true });
   app.get("/healthz", async () => ({ status: "ok" }));
+  registerAuditRoutes(app);
   registerChatRoutes(app);
   registerTranslateRoutes(app);
 
