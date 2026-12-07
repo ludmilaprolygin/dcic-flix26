@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Component, Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useAssistantStatus } from "@/components/AssistantStatusProvider";
 import { useI18n } from "@/components/LanguageProvider";
 import { PosterImage } from "@/components/PosterImage";
+import { isAuditPath } from "@/lib/audit";
 import { ApiError } from "@/lib/client-api";
 import type { ChatEvent, ChatMovie, ChatReply, ChatTurn } from "@/lib/types";
 import { BotMessageSquare, SendHorizontal, Square, X } from "lucide-react";
@@ -148,6 +150,8 @@ class ChatBoundary extends Component<{ children: ReactNode }, { failed: boolean 
 }
 
 export function ChatAssistant() {
+  // La conversación queda en sessionStorage: al volver del /audit se restaura.
+  if (isAuditPath(usePathname())) return null;
   return (
     <ChatBoundary>
       <ChatPanel />

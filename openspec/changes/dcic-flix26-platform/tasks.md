@@ -51,7 +51,7 @@
 - [ ] 6.1 Persistir `audit_runs` (métricas macro) y `audit_details` (antes/después, motivo, origen) desde el agente; verificar con `mongosh` que ambas colecciones se pueblan.
 - [ ] 6.2 Implementar `audit-service` read-only con resumen y detalle paginado/filtrable; verificar con `curl` que responde métricas y detalles.
 - [ ] 6.3 Exponer el proxy de auditoría en `backend`; verificar que el frontend obtiene datos a través del backend.
-- [ ] 6.4 Construir la ruta oculta `/audit` (sin enlace en nav) con tablero macro e inspección de detalles; verificar acceso directo, ausencia de enlace público y visualización de antes/después.
+- [X] 6.4 Construir la ruta oculta `/audit` (sin enlace en nav) con tablero macro e inspección de detalles; verificar acceso directo, ausencia de enlace público y visualización de antes/después.
 
 ## 7. LLM: sentimiento y fallback
 
