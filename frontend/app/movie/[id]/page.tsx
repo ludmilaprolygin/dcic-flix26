@@ -8,6 +8,7 @@ import { CommunityBadge, ImdbBadge } from "@/components/Ratings";
 import { SimilarRow } from "@/components/Recommendations";
 import { ReviewsSection } from "@/components/ReviewsSection";
 import { TranslatedText } from "@/components/TranslatedText";
+import { normalizeMovieDetail } from "@/lib/api-adapters";
 import { BackendError, backendGet } from "@/lib/backend";
 import { formatRuntime } from "@/lib/format";
 import { getI18n } from "@/lib/i18n/server";
@@ -18,7 +19,7 @@ type Result = { movie: MovieDetail } | { unavailable: true };
 // cache(): generateMetadata y la página comparten una sola llamada al backend.
 const loadMovie = cache(async (id: string): Promise<Result> => {
   try {
-    return { movie: await backendGet<MovieDetail>(`/api/movies/${encodeURIComponent(id)}`) };
+    return { movie: normalizeMovieDetail(await backendGet<unknown>(`/api/movies/${encodeURIComponent(id)}`)) };
   } catch (err) {
     if (err instanceof BackendError && (err.status === 404 || err.status === 400)) notFound();
     return { unavailable: true };
