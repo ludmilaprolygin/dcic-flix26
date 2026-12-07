@@ -164,3 +164,39 @@ export interface AuditDetail {
   /** Confianza de la inferencia (0..1); `null` si no aplica. */
   confidence: number | null;
 }
+
+/** POST /api/chat (stream NDJSON, ver ChatEvent): el historial lo guarda el
+ * cliente y lo manda completo en cada mensaje (el servicio es stateless). */
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatMovie {
+  id: string;
+  title: string;
+  year: number | null;
+  poster: string | null;
+  genres: string[];
+}
+
+export interface ChatReply {
+  /** Markdown simple: **títulos** en negrita, _cursiva_ y saltos de línea. */
+  reply: string;
+  /** Películas del catálogo nombradas en la respuesta. */
+  movies: ChatMovie[];
+}
+
+/** Línea del stream NDJSON de POST /api/chat. */
+export type ChatEvent =
+  | { type: "delta"; text: string }
+  | ({ type: "done" } & ChatReply)
+  | { type: "error"; error: string };
+
+/** GET /api/chat/status */
+export interface ChatStatus {
+  ready: boolean;
+  llm: boolean;
+  model: string | null;
+  catalogTitles: number;
+}
