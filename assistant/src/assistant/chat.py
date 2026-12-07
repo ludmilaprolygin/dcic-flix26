@@ -15,6 +15,7 @@ from assistant.criteria import (
     TitleIndex,
     bold_titles,
     embolden,
+    extract_names,
     extract_rules,
     normalize,
     unbold,
@@ -138,14 +139,30 @@ class ChatService:
         )
         mentioned = self._catalog.get_movies([m.id for m in mentioned_refs])
 
-        criteria = self._criteria(question, previous, mentioned)
-        candidates: list[dict[str, Any]] = []
-        if criteria is not None:
-            candidates = self._catalog.find_candidates(
-                criteria, [m["id"] for m in mentioned], self._settings.max_candidates
-            )
+        exclude = [m["id"] for m in mentioned]
+        limit = self._settings.max_candidates
+
+        # Personajes, actores o lugares ("Yoda", "Tom Hanks"): se buscan en
+        # sinopsis y reparto antes que nada. Los que son títulos ya están en
+        # `mentioned`.
+        mentioned_text = " ".join(normalize(m["title"]) for m in mentioned)
+        names = [
+            n
+            for n in extract_names(question)
+            if not titles.lookup(n) and normalize(n) not in mentioned_text
+        ]
+        candidates = self._catalog.find_by_names(names, exclude, limit) if names else []
+
+        criteria: Criteria | None = None
+        if not candidates:
+            criteria = self._criteria(question, previous, mentioned, allow_llm=not names)
+            # Si preguntó por nombres que no aparecen y no pidió nada más, no se
+            # rellena con populares: el modelo tiene que decir que no la encuentra.
+            if criteria is not None and not (names and criteria.is_empty()):
+                candidates = self._catalog.find_candidates(criteria, exclude, limit)
         log.info(
-            "chat: criterios=%s mencionadas=%d candidatas=%d",
+            "chat: nombres=%s criterios=%s mencionadas=%d candidatas=%d",
+            names,
             criteria,
             len(mentioned),
             len(candidates),
@@ -175,7 +192,11 @@ class ChatService:
             yield {"type": "error", "error": UNAVAILABLE}
 
     def _criteria(
-        self, question: str, previous: list[str], mentioned: list[dict[str, Any]]
+        self,
+        question: str,
+        previous: list[str],
+        mentioned: list[dict[str, Any]],
+        allow_llm: bool = True,
     ) -> Criteria | None:
         """Criterios para buscar candidatas; None si no hace falta buscar."""
         criteria = extract_rules(question)
@@ -192,7 +213,7 @@ class ChatService:
 
         # Pedido vago ("algo que me haga llorar"): las reglas no encontraron
         # nada y se le pide al LLM que lo traduzca a géneros y palabras clave.
-        if not criteria.genres and not criteria.keywords:
+        if allow_llm and not criteria.genres and not criteria.keywords:
             extracted = self._llm.extract("\n".join([*previous, question]))
             if extracted:
                 criteria.genres, criteria.keywords = extracted[0][:2], extracted[1]

@@ -202,6 +202,56 @@ def extract_keywords(text: str) -> list[str]:
     return [term for term, pattern in _THEME_PATTERNS if pattern.search(norm)]
 
 
+# Palabras que suelen ir con mayúscula sin ser nombres (inicio de oración,
+# fórmulas de pedido) y que no conviene buscar en sinopsis ni reparto.
+_NOT_NAMES_TEXT = """como cual cuales que quien quienes donde cuando cuanto por para porque recomendame
+    recomenda recomendas recomiendame recomienda quiero queria busco buscame decime dime
+    conoces sabes sabias hay hola buenas buenos gracias una uno unas unos un el la los las lo
+    algo alguna alguno algun pelicula peliculas peli pelis film films serie series me mi mis
+    tu te y o u e en de del con sin tambien otra otro otras otros mas menos dame necesito
+    estoy tengo esta este esa ese eso esto si no ok dale bueno genial perfecto listo ademas
+    pero aunque entonces cine the a an what which who where when how why i movie movies tell
+    recommend is are can could do does did and or any some please thanks hi hello"""
+_NOT_NAMES = frozenset(_NOT_NAMES_TEXT.split())
+_NAME_TOKEN = re.compile(r"[A-Za-zÀ-ÿ0-9][\w'-]*")
+
+
+def extract_names(text: str, limit: int = 4) -> list[str]:
+    """Nombres propios del mensaje (personajes, actores, lugares): palabras con
+    mayúscula o con letras y números ("C3PO"); las consecutivas se agrupan
+    ("Tom Hanks")."""
+    genre_words = {w for syns in _GENRE_SYNONYMS.values() for s in syns for w in s.split()}
+    groups: list[list[str]] = []
+    prev_end = -2  # fin del último nombre agregado
+    for m in _NAME_TOKEN.finditer(text):
+        token = m.group(0)
+        norm = normalize(token)
+        mixed = any(c.isdigit() for c in token) and any(c.isalpha() for c in token)
+        if not (
+            (token[0].isupper() or mixed)
+            and len(norm) >= 3
+            and norm not in _NOT_NAMES
+            and norm not in genre_words
+        ):
+            continue
+        # Pegado al anterior por un solo espacio: mismo nombre ("Tom Hanks").
+        if groups and text[prev_end : m.start()] == " ":
+            groups[-1].append(token)
+        else:
+            groups.append([token])
+        prev_end = m.end()
+    return list(dict.fromkeys(" ".join(g) for g in groups))[:limit]
+
+
+def name_pattern(name: str) -> str:
+    """Regex tolerante para buscar un nombre: "C3PO" encuentra "C-3PO"."""
+    chars = [re.escape(c) for c in normalize(name).replace("-", "").replace("'", "") if c != " "]
+    words = normalize(name).split()
+    if len(words) > 1:
+        return r"\b" + r"\s+".join(re.escape(w) for w in words) + r"\b"
+    return r"\b" + r"[-\s]?".join(chars) + r"\b"
+
+
 def extract_rules(text: str) -> Criteria:
     year_from, year_to = extract_years(text)
     return Criteria(
@@ -230,11 +280,20 @@ class TitleIndex:
 
     def __init__(self, entries: list[TitleEntry]):
         self.by_norm: dict[str, list[TitleEntry]] = {}
+        aliases: dict[str, list[TitleEntry]] = {}
         for entry in entries:
             key = normalize(entry.title)
             if len(key) < 3:
                 continue
             self.by_norm.setdefault(key, []).append(entry)
+            # "Star Wars: Episode V - The Empire Strikes Back" también se
+            # reconoce como "The Empire Strikes Back" (sólo alias de varias palabras).
+            parts = re.split(r":\s+|\s+-\s+", entry.title)
+            alias = normalize(parts[-1]) if len(parts) > 1 else ""
+            if " " in alias and len(alias) >= 8:
+                aliases.setdefault(alias, []).append(entry)
+        for alias, bucket in aliases.items():
+            self.by_norm.setdefault(alias, bucket)  # un título real tiene prioridad
         for bucket in self.by_norm.values():
             bucket.sort(key=lambda e: e.votes, reverse=True)
 

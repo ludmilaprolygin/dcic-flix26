@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from assistant.criteria import (
@@ -7,7 +9,9 @@ from assistant.criteria import (
     embolden,
     extract_genres,
     extract_keywords,
+    extract_names,
     extract_years,
+    name_pattern,
     unbold,
 )
 
@@ -101,3 +105,30 @@ def test_embolden():
 def test_bold_labels_are_not_titles():
     reply = "**Predator 2** (1990)\n- **Sinopsis:** algo\n- **Dirección**: Stephen Hopkins"
     assert bold_titles(reply) == ["Predator 2"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Cómo se llama la pelicula donde aparecen Yoda y C3PO?", ["Yoda", "C3PO"]),
+        ("Recomendame algo con Tom Hanks", ["Tom Hanks"]),
+        ("Quiero una de Terror de los 80", []),
+        ("recomendame una comedia", []),
+    ],
+)
+def test_extract_names(text, expected):
+    assert extract_names(text) == expected
+
+
+def test_name_pattern_tolerates_hyphens():
+    assert re.search(name_pattern("C3PO"), "R2-D2 and C-3PO flee", re.IGNORECASE)
+    assert re.search(name_pattern("Tom Hanks"), "Tom  Hanks", re.IGNORECASE)
+    assert not re.search(name_pattern("Yoda"), "Yodalicious", re.IGNORECASE)
+
+
+def test_title_alias():
+    index = TitleIndex(
+        [TitleEntry("5", "Star Wars: Episode V - The Empire Strikes Back", 1980, 1_100_000)]
+    )
+    assert index.lookup("The Empire Strikes Back").id == "5"
+    assert [e.id for e in index.find_mentions("me gustó The Empire Strikes Back")] == ["5"]

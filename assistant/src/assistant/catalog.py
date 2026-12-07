@@ -1,6 +1,7 @@
 """Acceso de sólo lectura al catálogo (`movies`) en MongoDB."""
 
 import logging
+import re
 import threading
 import time
 from typing import Any
@@ -9,7 +10,7 @@ from bson import ObjectId
 from pymongo import MongoClient
 from pymongo.errors import OperationFailure, PyMongoError
 
-from assistant.criteria import Criteria, TitleEntry, TitleIndex
+from assistant.criteria import Criteria, TitleEntry, TitleIndex, name_pattern
 
 log = logging.getLogger(__name__)
 
@@ -144,6 +145,41 @@ class Catalog:
         except PyMongoError as exc:
             raise CatalogUnavailable(str(exc)) from exc
         return [serialize(docs[i]) for i in ids if i in docs]
+
+    def find_by_names(
+        self, names: list[str], exclude_ids: list[str], limit: int
+    ) -> list[dict[str, Any]]:
+        """Películas cuya sinopsis, reparto o dirección nombran a esas personas
+        o personajes ("Yoda", "Tom Hanks"); las que nombran más, primero."""
+        patterns = [re.compile(name_pattern(n), re.IGNORECASE) for n in names]
+        fields = ("plot", "fullplot", "cast", "directors")
+        filt: dict[str, Any] = {
+            "title": {"$type": "string"},
+            "$or": [{f: {"$regex": p.pattern, "$options": "i"}} for p in patterns for f in fields],
+        }
+        if exclude_ids:
+            filt["_id"] = {"$nin": [ObjectId(i) for i in exclude_ids]}
+        try:
+            docs = list(
+                self._movies.find(filt, {**_PROJECTION, "fullplot": 1, "cast": 1}).limit(60)
+            )
+        except PyMongoError as exc:
+            raise CatalogUnavailable(str(exc)) from exc
+
+        def score(doc: dict[str, Any]) -> tuple[int, int]:
+            text = " ".join(
+                str(v) if not isinstance(v, list) else " ".join(map(str, v))
+                for v in (doc.get(f) for f in fields)
+                if v
+            )
+            votes = (doc.get("imdb") or {}).get("votes")
+            return (
+                sum(1 for p in patterns if p.search(text)),
+                votes if isinstance(votes, int) else 0,
+            )
+
+        docs.sort(key=score, reverse=True)
+        return [serialize(d) for d in docs[:limit]]
 
     def find_candidates(
         self, criteria: Criteria, exclude_ids: list[str], limit: int
