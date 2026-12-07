@@ -14,7 +14,7 @@ const UNAVAILABLE = "El asistente no está disponible en este momento. Probá de
 const SUGGESTIONS = [
   "Recomendame una película de ciencia ficción de los años 90 con un giro inesperado",
   "¿Qué tienen en común Inception e Interstellar?",
-  "Algo de terror de los 80 para ver en grupo",
+  "¿Cómo se llama la saga donde aparecen Yoda y C3PO?",
 ];
 
 type Entry =
@@ -37,8 +37,11 @@ async function streamChat(
     signal,
   });
   if (!res.ok || !res.body) {
+    // Sólo 400 y 503 traen un mensaje pensado para el usuario; cualquier otra
+    // cosa (404 sin la ruta, 502 del proxy, 500) se muestra como no disponible.
     const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
-    throw new ApiError(res.status, typeof data?.error === "string" ? data.error : UNAVAILABLE);
+    const ownMessage = (res.status === 400 || res.status === 503) && typeof data?.error === "string";
+    throw new ApiError(res.status, ownMessage ? (data.error as string) : UNAVAILABLE);
   }
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -169,7 +172,10 @@ export function ChatAssistant() {
     const content = text.trim();
     if (!content || pending) return;
     setInput("");
-    void ask([...entries.filter((e) => e.role !== "error"), { role: "user", content }]);
+    const history = entries.filter((e) => e.role !== "error");
+    // Si la pregunta anterior quedó sin respuesta (falló), la nueva la reemplaza.
+    if (history.at(-1)?.role === "user") history.pop();
+    void ask([...history, { role: "user", content }]);
   }
 
   function retry() {
@@ -215,7 +221,7 @@ export function ChatAssistant() {
                 onClick={reset}
                 title="Empezar una conversación nueva"
               >
-                Nueva
+                Nueva conversación
               </button>
             )}
           </header>
