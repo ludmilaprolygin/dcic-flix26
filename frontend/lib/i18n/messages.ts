@@ -138,7 +138,6 @@ const es = {
   "reviewForm.accepted": "¡Recibimos tu reseña! Se publica en unos segundos.",
 
   "reviews.empty": "Todavía nadie reseñó esta película.",
-  "reviews.queued": "En cola",
   "reviews.processing": "Procesando…",
   "reviews.staleNote": "Tu reseña fue aceptada pero todavía no se publicó. Va a aparecer cuando termine de procesarse.",
   "reviews.mine": "Tu reseña",
@@ -337,7 +336,6 @@ const en: Messages = {
   "reviewForm.accepted": "We got your review! It will be published in a few seconds.",
 
   "reviews.empty": "Nobody has reviewed this movie yet.",
-  "reviews.queued": "Queued",
   "reviews.processing": "Processing…",
   "reviews.staleNote": "Your review was accepted but hasn't been published yet. It will appear once it's processed.",
   "reviews.mine": "Your review",
@@ -533,7 +531,6 @@ const pt: Messages = {
   "reviewForm.accepted": "Recebemos sua avaliação! Ela será publicada em alguns segundos.",
 
   "reviews.empty": "Ninguém avaliou este filme ainda.",
-  "reviews.queued": "Na fila",
   "reviews.processing": "Processando…",
   "reviews.staleNote": "Sua avaliação foi aceita, mas ainda não foi publicada. Ela aparecerá quando terminar de ser processada.",
   "reviews.mine": "Sua avaliação",
@@ -729,7 +726,6 @@ const fr: Messages = {
   "reviewForm.accepted": "Nous avons reçu votre critique ! Elle sera publiée dans quelques secondes.",
 
   "reviews.empty": "Personne n’a encore critiqué ce film.",
-  "reviews.queued": "En file d’attente",
   "reviews.processing": "Traitement…",
   "reviews.staleNote": "Votre critique a été acceptée mais n’est pas encore publiée. Elle apparaîtra une fois traitée.",
   "reviews.mine": "Votre critique",
@@ -925,7 +921,6 @@ const it: Messages = {
   "reviewForm.accepted": "Abbiamo ricevuto la tua recensione! Sarà pubblicata tra pochi secondi.",
 
   "reviews.empty": "Nessuno ha ancora recensito questo film.",
-  "reviews.queued": "In coda",
   "reviews.processing": "Elaborazione…",
   "reviews.staleNote": "La tua recensione è stata accettata ma non è ancora pubblicata. Comparirà al termine dell’elaborazione.",
   "reviews.mine": "La tua recensione",
@@ -1121,7 +1116,6 @@ const de: Messages = {
   "reviewForm.accepted": "Wir haben deine Bewertung erhalten! Sie wird in wenigen Sekunden veröffentlicht.",
 
   "reviews.empty": "Diesen Film hat noch niemand bewertet.",
-  "reviews.queued": "In der Warteschlange",
   "reviews.processing": "Wird verarbeitet…",
   "reviews.staleNote": "Deine Bewertung wurde angenommen, ist aber noch nicht veröffentlicht. Sie erscheint, sobald sie verarbeitet ist.",
   "reviews.mine": "Deine Bewertung",

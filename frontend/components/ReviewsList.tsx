@@ -94,7 +94,7 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
               <div className="review__head">
                 <span className="review__author">
                   {pending.userName ?? pending.userId}
-                  <span className="review__mine-tag">{pendingStale ? t("reviews.queued") : t("reviews.processing")}</span>
+                  <span className="review__mine-tag">{t("reviews.processing")}</span>
                 </span>
                 {pending.rating !== null && <Stars value={pending.rating} size="sm" />}
               </div>
