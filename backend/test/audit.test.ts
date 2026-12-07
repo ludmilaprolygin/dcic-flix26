@@ -11,7 +11,7 @@ let summaryStatus = 200;
 
 beforeAll(async () => {
   auditService = createServer((request, response) => {
-    if (request.url === "/audit/summary") {
+    if (request.url === "/api/audit/summary") {
       if (summaryStatus === 404) {
         response.statusCode = 404;
         response.end("not found");
@@ -22,7 +22,7 @@ beforeAll(async () => {
       return;
     }
 
-    if (request.url?.startsWith("/audit/details")) {
+    if (request.url?.startsWith("/api/audit/details")) {
       receivedDetailsUrl = request.url;
       response.setHeader("content-type", "application/json");
       response.end(JSON.stringify({ items: [], page: 2, limit: 10, total: 0, totalPages: 0 }));
@@ -66,7 +66,7 @@ describe("audit-service proxy", () => {
 
     expect(response.statusCode).toBe(200);
     expect(receivedDetailsUrl).toBe(
-      "/audit/details?page=2&limit=10&rule=reviews.rating_imputed&source=llm"
+      "/api/audit/details?page=2&limit=10&rule=reviews.rating_imputed&source=llm"
     );
     expect(response.json()).toMatchObject({ page: 2, limit: 10 });
   });

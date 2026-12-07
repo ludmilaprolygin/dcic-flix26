@@ -21,7 +21,31 @@ def test_initialize_status_uses_insert_only_defaults() -> None:
     collection.update_one.assert_called_once()
     args, kwargs = collection.update_one.call_args
     assert kwargs["upsert"] is True
-    assert "$setOnInsert" in args[1]
+    assert args[1]["$setOnInsert"]["phase"] == SystemPhase.BOOTSTRAPPING.value
+    assert args[1]["$setOnInsert"]["datasetVersion"] == "dataset-v1"
+
+
+def test_system_lifecycle_allows_every_sequential_phase_transition() -> None:
+    collection = Mock()
+    collection.find_one_and_update.side_effect = [
+        {"_id": "lifecycle", "phase": SystemPhase.CLEANING.value},
+        {"_id": "lifecycle", "phase": SystemPhase.INDEXING.value},
+        {"_id": "lifecycle", "phase": SystemPhase.READY.value},
+    ]
+
+    for expected_phase, next_phase in (
+        (SystemPhase.BOOTSTRAPPING, SystemPhase.CLEANING),
+        (SystemPhase.CLEANING, SystemPhase.INDEXING),
+        (SystemPhase.INDEXING, SystemPhase.READY),
+    ):
+        status = transition_system_status(
+            collection,
+            expected_phase=expected_phase,
+            next_phase=next_phase,
+            dataset_version="dataset-v1",
+            progress={"stage": next_phase.value.lower()},
+        )
+        assert status["phase"] == next_phase.value
 
 
 def test_transition_updates_only_expected_phase() -> None:

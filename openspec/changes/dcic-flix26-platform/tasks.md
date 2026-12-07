@@ -22,7 +22,7 @@
 
 ## 3. Estado del sistema y gating
 
-- [ ] 3.1 Crear la colección `system_status` y las transiciones `BOOTSTRAPPING → CLEANING → INDEXING → READY`; verificar que el documento refleja la fase con `mongosh`.
+- [X] 3.1 Crear la colección `system_status` y las transiciones `BOOTSTRAPPING → CLEANING → INDEXING → READY`; verificar que el documento refleja la fase con `mongosh`.
 - [X] 3.2 Implementar `GET /api/status` en `backend`; verificar que devuelve la fase actual y el progreso.
 - [X] 3.3 Implementar en `frontend` el banner de estado transitorio y el polling a `/api/status`; verificar que se muestra durante fases no listas.
 - [X] 3.4 Aplicar gating: recomendaciones en espera y formulario de voto deshabilitado cuando no está `READY`; verificar manualmente en cold start que el catálogo y reseñas siguen navegables.
@@ -48,16 +48,16 @@
 
 ## 6. Auditoría y `/audit`
 
-- [ ] 6.1 Persistir `audit_runs` (métricas macro) y `audit_details` (antes/después, motivo, origen) desde el agente; verificar con `mongosh` que ambas colecciones se pueblan.
+- [X] 6.1 Persistir `audit_runs` (métricas macro) y `audit_details` (antes/después, motivo, origen) desde el agente; verificar con `mongosh` que ambas colecciones se pueblan.
 - [X] 6.2 Implementar `audit-service` read-only con resumen y detalle paginado/filtrable; verificar con `curl` que responde métricas y detalles.
 - [X] 6.3 Exponer el proxy de auditoría en `backend`; verificar que el frontend obtiene datos a través del backend.
 - [X] 6.4 Construir la ruta oculta `/audit` (sin enlace en nav) con tablero macro e inspección de detalles; verificar acceso directo, ausencia de enlace público y visualización de antes/después.
 
 ## 7. LLM: sentimiento y fallback
 
-- [ ] 7.1 Implementar la integración con Ollama para inferencia de sentimiento (entero 1..5 + justificación) con validación estricta de rango; verificar con reseñas de prueba.
-- [ ] 7.2 Integrar la imputación de `rating: null` en el agente, persistiendo la justificación en `audit_details`; verificar que las notas imputadas aparecen en `/audit`.
-- [ ] 7.3 Implementar el fallback determinístico para LLM no disponible o salida inválida, registrado como `source=fallback`; verificar que el cold start completa sin LLM y nunca asigna nota fuera de 1..5.
+- [X] 7.1 Implementar la integración con Ollama para inferencia de sentimiento (entero 1..5 + justificación) con validación estricta de rango; verificar con reseñas de prueba.
+- [X] 7.2 Integrar la imputación de `rating: null` en el agente, persistiendo la justificación en `audit_details`; verificar que las notas imputadas aparecen en `/audit`.
+- [X] 7.3 Implementar el fallback determinístico para LLM no disponible o salida inválida, registrado como `source=fallback`; verificar que el cold start completa sin LLM y nunca asigna nota fuera de 1..5.
 
 ## 8. Recomendador
 
