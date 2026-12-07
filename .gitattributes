@@ -1,0 +1,5 @@
+# Los scripts que se ejecutan dentro de contenedores Linux necesitan LF.
+# Sin esto, Git en Windows (core.autocrlf=true) los convierte a CRLF y bash falla
+# ("set: -\r: invalid option").
+*.sh text eol=lf
+*.conf text eol=lf
