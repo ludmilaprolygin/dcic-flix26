@@ -1,5 +1,10 @@
 import type { AuditSource } from "@/lib/types";
 
+/** /audit es una vista interna (sólo en español): sin chat ni selector de idioma. */
+export function isAuditPath(pathname: string | null): boolean {
+  return pathname === "/audit" || !!pathname?.startsWith("/audit/");
+}
+
 // Catálogo de reglas del agente de saneamiento (`ruleId` en audit_runs.metrics
 // y audit_details). El orden es el del pipeline (design.md, D6). Reglas que el
 // backend informe y no estén acá se muestran igual, con su id crudo.
