@@ -14,8 +14,12 @@ class Settings(BaseSettings):
     llm_timeout: float = 45.0
     # La extracción de criterios es opcional: si tarda, se sigue sin ella.
     extract_timeout: float = 10.0
-    # Por texto: una sinopsis larga son ~300 tokens de salida (~30 s en CPU).
-    translate_timeout: float = 90.0
+    # Tope total de una respuesta en streaming: al vencer se entrega lo que
+    # haya (el backend corta a los 120 s).
+    chat_max_seconds: float = 100.0
+    # Tope total por texto, reintentos incluidos (el backend corta a los
+    # 100 s). Una sinopsis larga son ~300 tokens de salida (~30 s en CPU).
+    translate_timeout: float = 85.0
     max_history: int = 10
     max_candidates: int = 6
     # Cada cuánto se recarga el índice de títulos (el saneamiento los modifica).

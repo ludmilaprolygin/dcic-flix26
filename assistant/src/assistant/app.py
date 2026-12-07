@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from assistant.catalog import Catalog, CatalogUnavailable
-from assistant.chat import UNAVAILABLE, ChatRequest, ChatResponse, ChatService
+from assistant.chat import TIMEOUT, UNAVAILABLE, ChatRequest, ChatResponse, ChatService
 from assistant.config import get_settings
-from assistant.llm import LLMUnavailable, Ollama
+from assistant.llm import LLMTimeout, LLMUnavailable, Ollama
 from assistant.translate import (
     LANGUAGES,
     TranslateRequest,
@@ -93,6 +93,9 @@ def chat(body: ChatRequest):
         return service.reply(body)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+    except LLMTimeout as exc:
+        log.warning("chat sin respuesta a tiempo: %s", exc)
+        return JSONResponse({"error": TIMEOUT}, status_code=503)
     except (LLMUnavailable, CatalogUnavailable) as exc:
         log.warning("chat no disponible: %s", exc)
         return JSONResponse({"error": UNAVAILABLE}, status_code=503)
