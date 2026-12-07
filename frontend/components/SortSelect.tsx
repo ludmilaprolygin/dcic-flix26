@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { ChevronDown } from "lucide-react";
 import { query } from "@/lib/client-api";
 import { SORT_OPTIONS, type SortKey, parseSort, sortParam } from "@/lib/sort";
 
@@ -24,9 +25,7 @@ export function SortSelect({ value, genre, q }: { value: SortKey; genre: string 
           </option>
         ))}
       </select>
-      <svg className="sort__chevron" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m12 15.4-6-6L7.4 8l4.6 4.6L16.6 8 18 9.4l-6 6Z" />
-      </svg>
+      <ChevronDown className="sort__chevron" aria-hidden="true" />
     </label>
   );
 }

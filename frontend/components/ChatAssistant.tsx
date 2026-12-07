@@ -5,6 +5,7 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { PosterImage } from "@/components/PosterImage";
 import { ApiError, apiGet } from "@/lib/client-api";
 import type { ChatEvent, ChatMovie, ChatReply, ChatStatus, ChatTurn } from "@/lib/types";
+import { BotMessageSquare, SendHorizontal, X } from "lucide-react";
 
 // Asistente cinéfilo: botón flotante + panel de chat. El historial vive en el
 // cliente (sessionStorage) y se manda completo en cada mensaje.
@@ -195,13 +196,9 @@ export function ChatAssistant() {
         title="Asistente cinéfilo"
       >
         {open ? (
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 10.6 5.3-5.3 1.4 1.4-5.3 5.3 5.3 5.3-1.4 1.4-5.3-5.3-5.3 5.3-1.4-1.4 5.3-5.3-5.3-5.3 1.4-1.4 5.3 5.3Z" />
-          </svg>
+          <X aria-hidden="true" />
         ) : (
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v10h2v1.8L8.3 16H20V6H4Zm3 3h10v2H7V9Zm0 3h7v2H7v-2Z" />
-          </svg>
+          <BotMessageSquare aria-hidden="true" />
         )}
       </button>
 
@@ -308,9 +305,7 @@ export function ChatAssistant() {
               }}
             />
             <button type="submit" className="chat__send" disabled={pending || !input.trim()} aria-label="Enviar">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 20.5v-6l8-2.5-8-2.5v-6L22 12 3 20.5Z" />
-              </svg>
+              <SendHorizontal aria-hidden="true" />
             </button>
           </form>
         </section>

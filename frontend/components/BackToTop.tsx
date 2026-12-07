@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ArrowUpToLine } from "lucide-react";
 
 // Botón flotante "volver arriba": aparece al bajar más de una pantalla.
 export function BackToTop() {
@@ -23,9 +24,7 @@ export function BackToTop() {
       tabIndex={visible ? 0 : -1}
       aria-hidden={!visible}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 5.6 4.3 13.3l1.4 1.4L11 9.4V20h2V9.4l5.3 5.3 1.4-1.4L12 5.6ZM4 3h16v2H4V3Z" />
-      </svg>
+      <ArrowUpToLine aria-hidden="true" />
     </button>
   );
 }
