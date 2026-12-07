@@ -17,6 +17,7 @@ from cleaning_agent.cleaning_rules import (
     normalize_title,
     normalize_year,
 )
+from cleaning_agent.sentiment import RatingInferer
 
 _MOVIE_COMPLETENESS_FIELDS = (
     "plot",
@@ -54,10 +55,12 @@ class CleaningPipeline:
         movies: Collection[dict[str, Any]],
         reviews: Collection[dict[str, Any]],
         audit: AuditRecorder,
+        rating_inferer: RatingInferer,
     ) -> None:
         self._movies = movies
         self._reviews = reviews
         self._audit = audit
+        self._rating_inferer = rating_inferer
 
     def run(self) -> None:
         canonical_movie_ids, duplicate_movie_ids = self._normalize_and_deduplicate_movies()
@@ -74,7 +77,7 @@ class CleaningPipeline:
             if not comparable_values_equal(movie.get("title"), title):
                 updates["title"] = title
                 self._record(
-                    "titlesNormalized",
+                    "movies.title",
                     "movie",
                     movie["_id"],
                     "title",
@@ -87,19 +90,19 @@ class CleaningPipeline:
                 (
                     "year",
                     lambda value: normalize_year(value, current_year=current_year),
-                    "yearsNormalized",
+                    "movies.year",
                     "Converted the year to a valid integer or null.",
                 ),
                 (
                     "runtime",
                     normalize_runtime,
-                    "runtimesNormalized",
+                    "movies.runtime",
                     "Converted runtime to a positive integer or null.",
                 ),
                 (
                     "genres",
                     normalize_genres,
-                    "genresNormalized",
+                    "movies.genres",
                     "Converted genres to a trimmed, deduplicated string list.",
                 ),
             ):
@@ -126,7 +129,7 @@ class CleaningPipeline:
                 else:
                     updates["imdb"] = {"rating": after_rating}
                 self._record(
-                    "imdbRatingsNormalized",
+                    "movies.imdb",
                     "movie",
                     movie["_id"],
                     "imdb.rating",
@@ -169,7 +172,7 @@ class CleaningPipeline:
                     continue
                 duplicate_movie_ids[_id_string(redundant["_id"])] = canonical["_id"]
                 self._record(
-                    "moviesDeduplicated",
+                    "movies.dedupe",
                     "movie",
                     redundant["_id"],
                     "document",
@@ -198,7 +201,7 @@ class CleaningPipeline:
         for review in self._reviews.find({}):
             if is_spam_comment(review.get("comment")):
                 self._record(
-                    "spamCommentsDiscarded",
+                    "reviews.spam",
                     "review",
                     review["_id"],
                     "document",
@@ -212,7 +215,7 @@ class CleaningPipeline:
             user_value = review.get("userId", review.get("user_id"))
             if user_value is None or not str(user_value).strip():
                 self._record(
-                    "invalidReviewsDeleted",
+                    "reviews.invalid",
                     "review",
                     review["_id"],
                     "userId",
@@ -230,7 +233,7 @@ class CleaningPipeline:
                 date_field = "createdAt" if "createdAt" in review else "date"
                 updates[date_field] = parsed_date
                 self._record(
-                    "reviewDatesNormalized",
+                    "reviews.date",
                     "review",
                     review["_id"],
                     date_field,
@@ -242,7 +245,7 @@ class CleaningPipeline:
                 updates["createdAt"] = None
                 if "date" in review:
                     self._record(
-                        "reviewDatesNormalized",
+                        "reviews.date",
                         "review",
                         review["_id"],
                         "createdAt",
@@ -265,7 +268,7 @@ class CleaningPipeline:
                     else canonical_movie_id
                 )
                 self._record(
-                    "reviewMovieReferencesUpdated",
+                    "reviews.movie_reference",
                     "review",
                     review["_id"],
                     movie_field,
@@ -276,7 +279,7 @@ class CleaningPipeline:
 
             if canonical_key not in canonical_movie_ids:
                 self._record(
-                    "orphanReviewsDeleted",
+                    "reviews.orphan",
                     "review",
                     review["_id"],
                     movie_field,
@@ -306,7 +309,7 @@ class CleaningPipeline:
                     continue
                 duplicate_review_ids.add(_id_string(review["_id"]))
                 self._record(
-                    "duplicateVotesRemoved",
+                    "reviews.duplicate_vote",
                     "review",
                     review["_id"],
                     "document",
@@ -319,6 +322,24 @@ class CleaningPipeline:
         for review, updates in valid_reviews:
             if _id_string(review["_id"]) in duplicate_review_ids:
                 continue
+            rating = review.get("rating")
+            if rating is None:
+                assessment = self._rating_inferer(str(review.get("comment", "")))
+                if type(assessment.rating) is not int or not 1 <= assessment.rating <= 5:
+                    raise ValueError("Inferred review rating must be an integer from 1 to 5")
+                updates["rating"] = assessment.rating
+                self._record(
+                    "reviews.rating_imputed",
+                    "review",
+                    review["_id"],
+                    "rating",
+                    None,
+                    assessment.rating,
+                    assessment.reason,
+                    source=assessment.source,
+                    llm_model=assessment.llm_model,
+                    confidence=assessment.confidence,
+                )
             canonical_key = (
                 _id_string(
                     duplicate_movie_ids.get(
@@ -355,7 +376,7 @@ class CleaningPipeline:
             }
             if before_schema:
                 self._record(
-                    "reviewsCanonicalized",
+                    "reviews.schema",
                     "review",
                     review["_id"],
                     "schema",
@@ -381,6 +402,10 @@ class CleaningPipeline:
         before: Any,
         after: Any,
         reason: str,
+        *,
+        source: str = "rule",
+        llm_model: str | None = None,
+        confidence: float | None = None,
     ) -> None:
         self._audit.record(
             rule_id=rule_id,
@@ -390,4 +415,7 @@ class CleaningPipeline:
             before=before,
             after=after,
             reason=reason,
+            source=source,
+            llm_model=llm_model,
+            confidence=confidence,
         )

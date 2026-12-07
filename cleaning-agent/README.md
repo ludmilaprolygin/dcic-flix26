@@ -19,8 +19,18 @@ correction or deletion—including reviews without a usable user ID—is written
 persistent `data.clean.ready` event. The recommender owns the later transition
 to `READY`.
 
-Imputation of null review ratings with Ollama belongs to tasks 7.1–7.3 and is
-not part of cleaning tasks 5.1–5.6.
+Reviews whose `rating` is `null` or missing are imputed after duplicate votes
+are removed. The agent waits up to `LLM_WAIT_TIMEOUT` seconds for the configured
+`OLLAMA_MODEL` at `OLLAMA_URL`, then requests a JSON integer rating from 1 to 5
+and a justification. Invalid responses and request failures use a deterministic
+English/Spanish lexical fallback; every inferred rating is range-checked before
+it is persisted.
+
+Each imputation creates a `reviews.rating_imputed` audit detail with the
+before/after values, justification, source (`llm` or `fallback`), and model when
+available. `audit_runs.metrics` stores rule totals and `audit_runs.sources`
+stores totals by source. If no reviews need a rating, the agent does not wait
+for Ollama.
 
 Run the focused checks from the repository root:
 

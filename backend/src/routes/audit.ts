@@ -62,7 +62,7 @@ export function registerAuditRoutes(
   const serviceBaseUrl = new URL(auditServiceUrl);
 
   app.get("/api/audit/summary", async (request, reply) => {
-    const url = new URL("/audit/summary", serviceBaseUrl);
+    const url = new URL("/api/audit/summary", serviceBaseUrl);
     return proxyAuditGet(app, request, reply, url);
   });
 
@@ -72,7 +72,7 @@ export function registerAuditRoutes(
       return reply.code(400).send(queryError(parsedQuery.error.issues));
     }
 
-    const url = new URL("/audit/details", serviceBaseUrl);
+    const url = new URL("/api/audit/details", serviceBaseUrl);
     for (const [key, value] of Object.entries(parsedQuery.data)) {
       if (value !== undefined) {
         url.searchParams.set(key, String(value));

@@ -23,6 +23,11 @@ from cleaning_agent.cleaning_runs import (
 from cleaning_agent.dataset_fingerprint import compute_dataset_fingerprint
 from cleaning_agent.events import publish_clean_ready
 from cleaning_agent.pipeline import CleaningPipeline
+from cleaning_agent.sentiment import (
+    OllamaSentimentClient,
+    RatingInferer,
+    lexical_fallback,
+)
 from cleaning_agent.system_status import (
     SystemPhase,
     initialize_system_status,
@@ -38,6 +43,9 @@ class Settings(BaseSettings):
 
     mongodb_uri: str = "mongodb://dcicflix:local-dev-mongo@mongodb:27017/peliculas-proyectos?authSource=admin"
     rabbitmq_url: str = "amqp://dcicflix:local-dev-rabbitmq@rabbitmq:5672"
+    ollama_url: str = "http://llm:11434"
+    ollama_model: str = "qwen2.5:1.5b"
+    llm_wait_timeout: int = 300
     dataset_dir: Path = Path("/dataset")
     heartbeat_file: Path = Path("/tmp/heartbeat")
     heartbeat_interval: int = 10
@@ -67,6 +75,7 @@ def _start_audit_run(
             "status": "running",
             "startedAt": datetime.now(UTC),
             "metrics": {},
+            "sources": {},
         }
     )
 
@@ -77,12 +86,14 @@ def _finish_audit_run(
     run_id: str,
     status: str,
     metrics: dict[str, int],
+    sources: dict[str, int],
     error: str | None = None,
 ) -> None:
     update: dict[str, Any] = {
         "status": status,
         "finishedAt": datetime.now(UTC),
         "metrics": metrics,
+        "sources": sources,
     }
     if error is not None:
         update["error"] = error
@@ -142,16 +153,35 @@ def run_once(settings: Settings | None = None) -> dict[str, Any]:
             _start_audit_run(audit_runs, run_id=run_id, dataset_version=dataset_version)
             recorder = AuditRecorder(audit_details, run_id)
             try:
-                CleaningPipeline(
-                    movies=database["movies"],
-                    reviews=database["reviews"],
-                    audit=recorder,
-                ).run()
+                reviews = database["reviews"]
+                rating_inferer: RatingInferer = lexical_fallback
+                missing_rating_count = reviews.count_documents({"rating": None})
+                with OllamaSentimentClient(
+                    settings.ollama_url,
+                    settings.ollama_model,
+                ) as ollama:
+                    if missing_rating_count:
+                        if ollama.wait_until_available(settings.llm_wait_timeout):
+                            rating_inferer = ollama.infer_with_fallback
+                        else:
+                            logger.warning(
+                                "Ollama model %s unavailable after %s seconds; "
+                                "using lexical fallback for missing ratings",
+                                settings.ollama_model,
+                                settings.llm_wait_timeout,
+                            )
+                    CleaningPipeline(
+                        movies=database["movies"],
+                        reviews=reviews,
+                        audit=recorder,
+                        rating_inferer=rating_inferer,
+                    ).run()
                 _finish_audit_run(
                     audit_runs,
                     run_id=run_id,
                     status="completed",
                     metrics=dict(recorder.metrics),
+                    sources=dict(recorder.sources),
                 )
                 transition_system_status(
                     status,
@@ -173,6 +203,7 @@ def run_once(settings: Settings | None = None) -> dict[str, Any]:
                         run_id=run_id,
                         status="failed",
                         metrics=dict(recorder.metrics),
+                        sources=dict(recorder.sources),
                         error=str(error),
                     )
                 except Exception:
