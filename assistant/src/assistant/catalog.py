@@ -8,6 +8,7 @@ from typing import Any
 
 from bson import ObjectId
 from pymongo import MongoClient
+from pymongo.collection import Collection
 from pymongo.errors import OperationFailure, PyMongoError
 
 from assistant.criteria import Criteria, TitleEntry, TitleIndex, name_pattern
@@ -78,6 +79,10 @@ class Catalog:
 
     def close(self) -> None:
         self._client.close()
+
+    def collection(self, name: str) -> Collection:
+        """Otra colección de la misma base (p. ej. la caché `translations`)."""
+        return self._client.get_default_database()[name]
 
     @property
     def size(self) -> int:

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Stars } from "@/components/Ratings";
+import { TranslatedText } from "@/components/TranslatedText";
 import { useActiveUser } from "@/components/UserProvider";
 import { apiGet, query } from "@/lib/client-api";
 import { formatDate } from "@/lib/format";
@@ -12,6 +13,8 @@ const PAGE_SIZE = 10;
 
 interface Props {
   movieId: string;
+  /** Nombres y títulos que la traducción de los comentarios preserva. */
+  keep?: string[];
   /** Reseña aceptada por el backend que el ingest-worker todavía no persistió. */
   pending?: Review | null;
   /** Al cambiar, recarga la primera página en segundo plano. */
@@ -23,7 +26,7 @@ interface Props {
 const sameReview = (a: Review, b: Review) =>
   a.userId === b.userId && a.rating === b.rating && a.comment.trim() === b.comment.trim();
 
-export function ReviewsList({ movieId, pending = null, refreshKey = 0, onSynced }: Props) {
+export function ReviewsList({ movieId, keep, pending = null, refreshKey = 0, onSynced }: Props) {
   const { user } = useActiveUser();
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Review[]>([]);
@@ -110,7 +113,7 @@ export function ReviewsList({ movieId, pending = null, refreshKey = 0, onSynced 
                   {review.rating !== null && <Stars value={review.rating} size="sm" />}
                   {date && <time dateTime={review.createdAt ?? undefined}>{date}</time>}
                 </div>
-                <p className="review__comment">{review.comment}</p>
+                <TranslatedText className="review__comment" text={review.comment} keep={keep} quiet />
               </div>
             </li>
           );

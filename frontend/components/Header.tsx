@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { Languages, Search } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
+import { useContentLanguage } from "@/components/LanguageProvider";
 import { LogoMark } from "@/components/Logo";
 import { useActiveUser } from "@/components/UserProvider";
+import { DEFAULT_LANGUAGE, LANGUAGES, isContentLanguage } from "@/lib/languages";
 
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -33,6 +35,7 @@ export function Header() {
         <Suspense fallback={<span className="search" aria-hidden="true" />}>
           <SearchBox />
         </Suspense>
+        <LanguageSelect />
         <ProfileButton />
       </div>
     </header>
@@ -76,6 +79,32 @@ function SearchBox() {
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
+    </label>
+  );
+}
+
+/** Idioma de los textos del catálogo (sinopsis y reseñas), traducidos con IA. */
+function LanguageSelect() {
+  const { language, setLanguage } = useContentLanguage();
+  const label = "Idioma de sinopsis y reseñas";
+  return (
+    <label className="lang-select" title={`${label} (traducción con IA)`}>
+      <Languages className="lang-select__icon" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+      <select
+        value={language ?? DEFAULT_LANGUAGE}
+        disabled={language === undefined}
+        onChange={(e) => {
+          if (isContentLanguage(e.target.value)) setLanguage(e.target.value);
+        }}
+      >
+        {LANGUAGES.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.label}
+          </option>
+        ))}
+        <option value="original">Original</option>
+      </select>
     </label>
   );
 }

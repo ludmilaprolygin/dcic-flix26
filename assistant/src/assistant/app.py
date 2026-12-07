@@ -9,6 +9,13 @@ from assistant.catalog import Catalog, CatalogUnavailable
 from assistant.chat import UNAVAILABLE, ChatRequest, ChatResponse, ChatService
 from assistant.config import get_settings
 from assistant.llm import LLMUnavailable, Ollama
+from assistant.translate import (
+    LANGUAGES,
+    TranslateRequest,
+    TranslateResponse,
+    Translator,
+    UnsupportedLanguage,
+)
 
 log = logging.getLogger(__name__)
 
@@ -23,6 +30,9 @@ async def lifespan(app: FastAPI):
     app.state.catalog = catalog
     app.state.llm = llm
     app.state.chat = ChatService(settings, catalog, llm)
+    app.state.translator = Translator(
+        llm, catalog.collection("translations"), settings.translate_timeout
+    )
     yield
     llm.close()
     catalog.close()
@@ -52,7 +62,26 @@ def status():
         "llm": llm_ready,
         "model": llm.model,
         "catalogTitles": catalog_size,
+        "languages": list(LANGUAGES),
     }
+
+
+TRANSLATE_UNAVAILABLE = "La traducción no está disponible en este momento."
+
+
+@app.post("/translate", response_model=TranslateResponse)
+def translate(body: TranslateRequest):
+    """Traduce textos del catálogo; con `cachedOnly` sólo consulta la caché.
+    Las traducciones que no se pudieron hacer vuelven en null (la UI muestra
+    el original)."""
+    translator: Translator = app.state.translator
+    try:
+        return translator.translate(body)
+    except UnsupportedLanguage as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except LLMUnavailable as exc:
+        log.warning("traducción no disponible: %s", exc)
+        return JSONResponse({"error": TRANSLATE_UNAVAILABLE}, status_code=503)
 
 
 # Endpoint sincrónico a propósito: FastAPI lo corre en un threadpool, así las

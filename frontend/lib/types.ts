@@ -200,3 +200,15 @@ export interface ChatStatus {
   model: string | null;
   catalogTitles: number;
 }
+
+/**
+ * POST /api/translate { target, texts[], keep?[], cachedOnly? }
+ * Traduce textos del catálogo preservando los nombres de `keep`. Con
+ * `cachedOnly` sólo devuelve lo ya traducido (sin LLM). 400 si el idioma no
+ * está soportado; 503 si el LLM no está disponible.
+ */
+export interface TranslateResponse {
+  target: string;
+  /** Alineado con `texts`; `null` = sin traducción (mostrar el original). */
+  translations: (string | null)[];
+}

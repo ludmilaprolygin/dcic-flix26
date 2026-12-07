@@ -7,6 +7,7 @@ import { PosterImage } from "@/components/PosterImage";
 import { CommunityBadge, ImdbBadge } from "@/components/Ratings";
 import { SimilarRow } from "@/components/Recommendations";
 import { ReviewsSection } from "@/components/ReviewsSection";
+import { TranslatedText } from "@/components/TranslatedText";
 import { BackendError, backendGet } from "@/lib/backend";
 import { formatDate, formatRuntime } from "@/lib/format";
 import type { MovieDetail } from "@/lib/types";
@@ -34,6 +35,9 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
   if (!("movie" in result)) return <BackendUnavailable retryHref={`/movie/${encodeURIComponent(id)}`} />;
   const { movie } = result;
 
+  const plot = movie.fullplot ?? movie.plot;
+  // Se preservan en la traducción: el título y los nombres de la ficha.
+  const names = [movie.title, ...movie.cast, ...movie.directors, ...movie.writers];
   const meta = [movie.year, movie.runtime ? formatRuntime(movie.runtime) : null, movie.rated].filter(Boolean);
   const facts: [string, string][] = (
     [
@@ -77,7 +81,7 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
             <CommunityBadge stats={movie.reviews} />
             <ImdbBadge imdb={movie.imdb} />
           </div>
-          {(movie.fullplot ?? movie.plot) && <p className="detail__plot">{movie.fullplot ?? movie.plot}</p>}
+          {plot && <TranslatedText className="detail__plot" text={plot} keep={names} />}
           {facts.length > 0 && (
             <dl className="detail__facts">
               {facts.map(([label, value]) => (
@@ -116,7 +120,7 @@ export default async function MoviePage({ params }: PageProps<"/movie/[id]">) {
           Reseñas de la comunidad
           {movie.reviews.count > 0 && <span className="detail__count">{movie.reviews.count.toLocaleString("es-AR")}</span>}
         </h2>
-        <ReviewsSection movieId={movie.id} />
+        <ReviewsSection movieId={movie.id} keep={names} />
       </section>
     </article>
   );

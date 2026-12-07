@@ -115,6 +115,13 @@ class Ollama:
         ][:5]
         return genres, keywords
 
+    def translate(self, messages: list[dict[str, str]], source_chars: int, timeout: float) -> str:
+        """Traducción determinística; el tope de tokens acompaña el largo del
+        original (~3 caracteres por token, con margen)."""
+        num_predict = min(2048, source_chars // 2 + 64)
+        options = {"temperature": 0, "num_predict": num_predict, "num_ctx": 4096}
+        return self._chat({"messages": messages, "options": options}, timeout=timeout)
+
     def answer(self, messages: list[dict[str, str]]) -> str:
         return self._chat({"messages": messages, "options": _ANSWER_OPTIONS}).strip()
 

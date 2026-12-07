@@ -11,7 +11,8 @@ import type { Review } from "@/lib/types";
 
 const REFRESH_DELAYS_MS = [1500, 4000, 10000];
 
-export function ReviewsSection({ movieId }: { movieId: string }) {
+/** `keep`: título y nombres de la película, que la traducción de las reseñas preserva. */
+export function ReviewsSection({ movieId, keep }: { movieId: string; keep?: string[] }) {
   const [pending, setPending] = useState<Review | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -24,7 +25,7 @@ export function ReviewsSection({ movieId }: { movieId: string }) {
   return (
     <>
       <ReviewForm movieId={movieId} onAccepted={setPending} />
-      <ReviewsList movieId={movieId} pending={pending} refreshKey={refreshKey} onSynced={() => setPending(null)} />
+      <ReviewsList movieId={movieId} keep={keep} pending={pending} refreshKey={refreshKey} onSynced={() => setPending(null)} />
     </>
   );
 }
