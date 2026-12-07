@@ -8,8 +8,8 @@ import { ApiError, apiGet } from "@/lib/client-api";
 import type { MovieSummary } from "@/lib/types";
 
 // Fila horizontal de películas que depende del recomendador. Mientras el
-// sistema no está en READY (o el backend responde 503) muestra un estado de
-// espera en lugar de resultados; al pasar a READY carga sola, sin recargar.
+// sistema no está en READY (o el backend responde 503) no se muestra; al pasar
+// a READY aparece y carga sola, sin recargar.
 
 type Fetched<T> = { path: string } & ({ status: "ok"; data: T } | { status: "error" } | { status: "unavailable" });
 
@@ -19,7 +19,6 @@ export function MovieRow<T extends { items: MovieSummary[] }>({
   title,
   path,
   subtitle,
-  waitingText,
   emptyText,
   inset = false,
 }: {
@@ -27,13 +26,12 @@ export function MovieRow<T extends { items: MovieSummary[] }>({
   /** Endpoint a consultar; `null` si todavía no se puede (p. ej. sin usuario). */
   path: string | null;
   subtitle?: (data: T) => string | null;
-  waitingText: string;
   emptyText: string;
   /** Sin padding lateral propio (para usar dentro de la ficha). */
   inset?: boolean;
 }) {
   const { t } = useI18n();
-  const { status, ready } = useSystemStatus();
+  const { ready } = useSystemStatus();
   const [fetched, setFetched] = useState<Fetched<T> | null>(null);
   const [retry, setRetry] = useState(0);
 
@@ -63,40 +61,16 @@ export function MovieRow<T extends { items: MovieSummary[] }>({
 
   const data = current?.status === "ok" ? current.data : null;
 
+  if (waiting) return null;
+
   return (
-    <section className={`row${inset ? " row--inset" : ""}`} aria-busy={!data && !waiting}>
+    <section className={`row${inset ? " row--inset" : ""}`} aria-busy={!data}>
       <div className="row__head">
         <h2 className="row__title">{title}</h2>
         {data && subtitle?.(data) && <p className="row__subtitle">{subtitle(data)}</p>}
       </div>
 
-      {waiting ? (
-        <div className="row__waiting">
-          <ul className="row__track row__track--ghost" aria-hidden="true">
-            {Array.from({ length: SKELETONS }, (_, i) => (
-              <li key={i}>
-                <div className="card__poster row__ghost" />
-              </li>
-            ))}
-          </ul>
-          <div className="row__notice" role="status">
-            <span className="row__pulse" aria-hidden="true" />
-            <div>
-              <p className="row__notice-title">{waitingText}</p>
-              <p className="row__notice-detail">
-                {status && status.phase !== "READY"
-                  ? `${t(`phase.${status.phase}`)}${status.progress?.percent != null ? ` · ${status.progress.percent}%` : ""}`
-                  : t("row.enabledWhenReady")}
-              </p>
-              {status?.progress?.percent != null && status.phase !== "READY" && (
-                <div className="row__progress">
-                  <span style={{ width: `${status.progress.percent}%` }} />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : current?.status === "error" ? (
+      {current?.status === "error" ? (
         <div className="row__message">
           <p>{t("row.loadError")}</p>
           <button className="btn btn--ghost" onClick={() => setRetry((n) => n + 1)}>

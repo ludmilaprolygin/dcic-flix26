@@ -23,7 +23,6 @@ export function RecommendedRow() {
       subtitle={(data) =>
         data.personalized ? t("row.recommendedPersonal", { name: name ?? "" }) : t("row.recommendedFallback")
       }
-      waitingText={t("row.recommendedWaiting")}
       emptyText={t("row.recommendedEmpty")}
     />
   );
@@ -36,7 +35,6 @@ export function SimilarRow({ movieId }: { movieId: string }) {
     <MovieRow<SimilarMovies>
       title={t("row.similar")}
       path={`/api/movies/${encodeURIComponent(movieId)}/similar${query({ limit: LIMIT })}`}
-      waitingText={t("row.similarWaiting")}
       emptyText={t("row.similarEmpty")}
       inset
     />
