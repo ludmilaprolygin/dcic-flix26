@@ -5,9 +5,11 @@ import { backendUrl } from "@/lib/backend";
 // propio frontend y BACKEND_URL se resuelve en runtime (no en el build).
 
 const TIMEOUT_MS = 10000;
-// El chat responde en streaming (20-40 s en CPU): un timeout corto cortaría
-// la respuesta a mitad de camino. Tope total, y se cancela si el usuario se va.
-const CHAT_MAX_MS = 120000;
+// El chat responde en streaming (20-40 s en CPU) y una traducción tarda ~30 s:
+// un timeout corto los cortaría a mitad de camino. Tope total, y se cancela si
+// el usuario se va.
+const LLM_MAX_MS = 120000;
+const LLM_ROUTES = new Set(["chat", "translate"]);
 const FORWARDED_HEADERS = ["accept", "content-type", "idempotency-key"];
 
 async function proxy(req: NextRequest, ctx: RouteContext<"/api/[...path]">): Promise<Response> {
@@ -27,8 +29,8 @@ async function proxy(req: NextRequest, ctx: RouteContext<"/api/[...path]">): Pro
       body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.text(),
       cache: "no-store",
       signal:
-        path[0] === "chat"
-          ? AbortSignal.any([req.signal, AbortSignal.timeout(CHAT_MAX_MS)])
+        LLM_ROUTES.has(path[0])
+          ? AbortSignal.any([req.signal, AbortSignal.timeout(LLM_MAX_MS)])
           : AbortSignal.timeout(TIMEOUT_MS),
     });
     return new Response(res.body, {
