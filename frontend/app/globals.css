@@ -2451,6 +2451,18 @@ a.pagination__step:hover {
   color: #fff;
 }
 
+.chat__send--stop {
+  background: var(--bg-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+
+.chat__slow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .chat__send:disabled {
   opacity: 0.4;
   cursor: default;
@@ -2459,6 +2471,12 @@ a.pagination__step:hover {
 .chat__send svg {
   width: 20px;
   height: 20px;
+}
+
+.chat__send--stop svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
 }
 
 @media (prefers-reduced-motion: reduce) {

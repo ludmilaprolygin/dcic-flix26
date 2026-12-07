@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Languages } from "lucide-react";
+import { useAssistantStatus } from "@/components/AssistantStatusProvider";
 import { useContentLanguage } from "@/components/LanguageProvider";
 import type { LanguageCode } from "@/lib/languages";
 import { peekTranslation, requestTranslation, type TranslationResult } from "@/lib/translation";
@@ -17,13 +18,24 @@ interface Props {
 
 /**
  * Texto del catálogo en el idioma elegido en el header. Mientras se traduce
- * (o si no se puede) muestra el original, así la página nunca se rompe.
+ * (o si no se puede) muestra el original, así la página nunca se rompe. Sin
+ * el servicio de traducción se muestra el original, sin avisos (el selector
+ * de idioma tampoco aparece).
  */
 export function TranslatedText({ text, keep = [], className, quiet = false }: Props) {
   const { language } = useContentLanguage();
-  const lang: LanguageCode | null = language && language !== "original" ? language : null;
+  const { llmAvailable, recheck } = useAssistantStatus();
+  const lang: LanguageCode | null =
+    llmAvailable && language && language !== "original" ? language : null;
   const { result, pending } = useTranslation(lang, text, keep);
   const [showOriginal, setShowOriginal] = useState(false);
+  const unavailable = result !== undefined && "error" in result && result.error === "unavailable";
+
+  // Si la traducción falló por falta de servicio, reconsultar el estado: si
+  // el LLM se cayó, el selector y este texto vuelven al original.
+  useEffect(() => {
+    if (unavailable) recheck();
+  }, [unavailable, recheck]);
 
   const translated = result && "text" in result && result.text !== text ? result.text : null;
   const showing = translated && !showOriginal ? translated : text;

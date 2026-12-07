@@ -1,17 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Component, Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useAssistantStatus } from "@/components/AssistantStatusProvider";
 import { PosterImage } from "@/components/PosterImage";
-import { ApiError, apiGet } from "@/lib/client-api";
-import type { ChatEvent, ChatMovie, ChatReply, ChatStatus, ChatTurn } from "@/lib/types";
-import { BotMessageSquare, SendHorizontal, X } from "lucide-react";
+import { ApiError } from "@/lib/client-api";
+import type { ChatEvent, ChatMovie, ChatReply, ChatTurn } from "@/lib/types";
+import { BotMessageSquare, SendHorizontal, Square, X } from "lucide-react";
 
 // Asistente cinéfilo: botón flotante + panel de chat. El historial vive en el
 // cliente (sessionStorage) y se manda completo en cada mensaje.
 
 const STORAGE_KEY = "dcicflix.chat";
 const UNAVAILABLE = "El asistente no está disponible en este momento. Probá de nuevo en un rato.";
+const TIMEOUT = "El asistente tardó demasiado en responder. Probá de nuevo o con una pregunta más corta.";
+const STOPPED = "_(Respuesta detenida.)_";
+// Sin datos del stream durante este tiempo, se corta del lado del cliente. El
+// assistant espera hasta ~55 s el primer fragmento (criterios + modelo), así
+// que normalmente el error llega antes desde el servidor.
+const STALL_MS = 90_000;
+// A partir de acá se avisa que la respuesta está tardando.
+const SLOW_MS = 15_000;
 const SUGGESTIONS = [
   "Recomendame una película de ciencia ficción de los años 90 con un giro inesperado",
   "¿Qué tienen en común Inception e Interstellar?",
@@ -22,6 +31,21 @@ type Entry =
   | (ChatTurn & { movies?: ChatMovie[]; streaming?: boolean })
   | { role: "error"; content: string };
 
+/** Lo guardado en sessionStorage puede venir de otra versión: sólo turnos válidos. */
+function restoreEntries(raw: string | null): Entry[] {
+  if (!raw) return [];
+  const data: unknown = JSON.parse(raw);
+  if (!Array.isArray(data)) return [];
+  return data.filter(
+    (e): e is Entry =>
+      typeof e === "object" &&
+      e !== null &&
+      (e.role === "user" || e.role === "assistant") &&
+      typeof e.content === "string" &&
+      (e.movies === undefined || Array.isArray(e.movies)),
+  );
+}
+
 /**
  * POST /api/chat responde NDJSON: `delta` por cada fragmento y `done` con la
  * respuesta validada (que reemplaza al texto acumulado), o `error`.
@@ -31,12 +55,37 @@ async function streamChat(
   onDelta: (text: string) => void,
   signal: AbortSignal,
 ): Promise<ChatReply> {
+  // Watchdog: si el stream se queda sin datos (proxy o LLM colgados), se
+  // corta con un mensaje de timeout en lugar de esperar indefinidamente.
+  const stall = new AbortController();
+  let stallTimer = setTimeout(() => stall.abort(), STALL_MS);
+  const kick = () => {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => stall.abort(), STALL_MS);
+  };
+  try {
+    return await readChat(messages, onDelta, AbortSignal.any([signal, stall.signal]), kick);
+  } catch (err) {
+    if (stall.signal.aborted && !signal.aborted) throw new ApiError(504, TIMEOUT);
+    throw err;
+  } finally {
+    clearTimeout(stallTimer);
+  }
+}
+
+async function readChat(
+  messages: ChatTurn[],
+  onDelta: (text: string) => void,
+  signal: AbortSignal,
+  onData: () => void,
+): Promise<ChatReply> {
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { accept: "application/x-ndjson", "content-type": "application/json" },
     body: JSON.stringify({ messages }),
     signal,
   });
+  onData();
   if (!res.ok || !res.body) {
     // Sólo 400 y 503 traen un mensaje pensado para el usuario; cualquier otra
     // cosa (404 sin la ruta, 502 del proxy, 500) se muestra como no disponible.
@@ -50,13 +99,19 @@ async function streamChat(
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
+    onData();
     buffer += value;
     let newline: number;
     while ((newline = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, newline).trim();
       buffer = buffer.slice(newline + 1);
       if (!line) continue;
-      const event = JSON.parse(line) as ChatEvent;
+      let event: ChatEvent;
+      try {
+        event = JSON.parse(line) as ChatEvent;
+      } catch {
+        throw new ApiError(502, UNAVAILABLE);
+      }
       if (event.type === "delta") onDelta(event.text);
       else if (event.type === "done") return { reply: event.reply, movies: event.movies };
       else throw new ApiError(503, event.error);
@@ -65,13 +120,48 @@ async function streamChat(
   throw new ApiError(503, UNAVAILABLE);
 }
 
+/**
+ * El asistente es un agregado: si falla al renderizar, se oculta y el resto
+ * de la página sigue funcionando (está en el layout, fuera de error.tsx).
+ */
+class ChatBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error("Asistente cinéfilo deshabilitado por un error:", error);
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* sin sessionStorage */
+    }
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export function ChatAssistant() {
+  return (
+    <ChatBoundary>
+      <ChatPanel />
+    </ChatBoundary>
+  );
+}
+
+function ChatPanel() {
+  const { status, chatReady, recheck } = useAssistantStatus();
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
-  const [status, setStatus] = useState<ChatStatus | null>(null);
+  const [slow, setSlow] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
+  const stoppedRef = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const titleId = useId();
@@ -84,8 +174,7 @@ export function ChatAssistant() {
     if (!restored.current) {
       restored.current = true;
       try {
-        const saved = sessionStorage.getItem(STORAGE_KEY);
-        if (saved) setEntries(JSON.parse(saved) as Entry[]);
+        setEntries(restoreEntries(sessionStorage.getItem(STORAGE_KEY)));
       } catch {
         /* sessionStorage no disponible o dato corrupto: se arranca vacío */
       }
@@ -103,26 +192,26 @@ export function ChatAssistant() {
     }
   }, [entries]);
 
-  // Al abrir: foco en el input y consulta de disponibilidad (el LLM puede
-  // estar descargando el modelo).
+  // Al abrir: foco en el input y cierre con Escape.
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
-    const controller = new AbortController();
-    apiGet<ChatStatus>("/api/chat/status", controller.signal)
-      .then(setStatus)
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus(null);
-      });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => {
-      controller.abort();
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+
+  // Aviso de demora mientras se espera la respuesta.
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [pending]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -137,6 +226,7 @@ export function ChatAssistant() {
       .map(({ role, content }) => ({ role, content }));
     const controller = new AbortController();
     requestRef.current = controller;
+    stoppedRef.current = false;
     setEntries(history);
     setPending(true);
 
@@ -149,17 +239,33 @@ export function ChatAssistant() {
     try {
       const res = await streamChat(turns, onDelta, controller.signal);
       setEntries([...history, { role: "assistant", content: res.reply, movies: res.movies }]);
-      setStatus((s) => (s ? { ...s, ready: true, llm: true } : s));
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        // "Detener": queda lo que se llegó a generar; si no había nada, la
+        // pregunta queda sin responder y se puede reintentar.
+        if (stoppedRef.current) {
+          setEntries(
+            text.trim()
+              ? [...history, { role: "assistant", content: `${text.trim()}\n\n${STOPPED}` }]
+              : [...history, { role: "error", content: "Cancelaste la consulta." }],
+          );
+        }
+        return;
+      }
       const message = err instanceof ApiError ? err.message : UNAVAILABLE;
       setEntries([...history, { role: "error", content: message }]);
+      recheck();
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
         setPending(false);
       }
     }
+  }
+
+  function stop() {
+    stoppedRef.current = true;
+    requestRef.current?.abort();
   }
 
   function reset() {
@@ -183,7 +289,16 @@ export function ChatAssistant() {
     void ask(entries.filter((e) => e.role !== "error"));
   }
 
-  const notReady = status !== null && !status.ready;
+  // Sin servicio no se ofrece el asistente. Si deja de estar disponible con
+  // el panel abierto, el panel sigue (con un aviso) hasta que se cierre, para
+  // no perder la conversación de golpe.
+  if (!chatReady && !open) return null;
+
+  const notice = chatReady
+    ? null
+    : status?.llm
+      ? "Estamos cargando el catálogo; el asistente estará listo en unos segundos."
+      : "El asistente dejó de estar disponible. El resto de DCIC-Flix funciona normalmente.";
 
   return (
     <>
@@ -223,11 +338,9 @@ export function ChatAssistant() {
             )}
           </header>
 
-          {notReady && (
+          {notice && (
             <p className="chat__notice" role="status">
-              {status?.llm
-                ? "Estamos cargando el catálogo; el asistente estará listo en unos segundos."
-                : "El asistente se está preparando. Podés intentar igual."}
+              {notice}
             </p>
           )}
 
@@ -276,6 +389,11 @@ export function ChatAssistant() {
                 <span />
               </div>
             )}
+            {pending && slow && (
+              <p className="chat__slow" role="status">
+                Está tardando más de lo normal: el modelo corre en CPU. Podés esperar o detener la respuesta.
+              </p>
+            )}
           </div>
 
           <form
@@ -304,9 +422,21 @@ export function ChatAssistant() {
                 }
               }}
             />
-            <button type="submit" className="chat__send" disabled={pending || !input.trim()} aria-label="Enviar">
-              <SendHorizontal aria-hidden="true" />
-            </button>
+            {pending ? (
+              <button
+                type="button"
+                className="chat__send chat__send--stop"
+                onClick={stop}
+                aria-label="Detener respuesta"
+                title="Detener respuesta"
+              >
+                <Square aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="submit" className="chat__send" disabled={!input.trim()} aria-label="Enviar">
+                <SendHorizontal aria-hidden="true" />
+              </button>
+            )}
           </form>
         </section>
       )}
