@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { BackToTop } from "@/components/BackToTop";
+import { ChatAssistant } from "@/components/ChatAssistant";
 import { Header } from "@/components/Header";
 import { ProfilePicker } from "@/components/ProfilePicker";
 import { SystemStatusProvider } from "@/components/SystemStatusProvider";
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <main>{children}</main>
             <ProfilePicker />
             <BackToTop />
+            <ChatAssistant />
           </UserProvider>
         </SystemStatusProvider>
       </body>
