@@ -66,6 +66,7 @@ services:
       RABBITMQ_URL: *rabbit_uri
       AUDIT_SERVICE_URL: http://audit-service:3002
       RECOMMENDER_URL: http://recommender:8000
+      ASSISTANT_URL: http://assistant:8001
     networks:
       - fe_net
       - svc_net
@@ -83,6 +84,9 @@ services:
         condition: service_started
         required: false
       recommender:
+        condition: service_started
+        required: false
+      assistant:
         condition: service_started
         required: false
     healthcheck:
@@ -209,6 +213,36 @@ services:
         - python
         - -c
         - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status == 200 else 1)"
+    restart: unless-stopped
+
+  # Asistente cinéfilo: el backend le hace proxy de /api/chat.
+  assistant:
+    build:
+      context: ./assistant
+    # PID 1 liviano (tini): reenvía SIGTERM y permite apagado ordenado.
+    init: true
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8001"
+      MONGODB_URI: *mongo_uri
+      OLLAMA_URL: http://llm:11434
+      OLLAMA_MODEL: *ollama_model
+    networks:
+      - svc_net
+      - data_net
+      - llm_net
+    # Sin dependencia de llm/llm-init: consulta el LLM por request con timeout
+    # y, si no está listo, responde "asistente no disponible" (/status).
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      <<: *app_hc
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=2).status == 200 else 1)"
     restart: unless-stopped
 
   llm:
