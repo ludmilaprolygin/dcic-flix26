@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { useI18n } from "@/components/LanguageProvider";
 import { useActiveUser } from "@/components/UserProvider";
 import { apiGet, query } from "@/lib/client-api";
 import type { Paginated, UserProfile } from "@/lib/types";
@@ -29,6 +30,7 @@ function PickerDialog({
   onPick: (user: UserProfile) => void;
   onClose: (() => void) | null;
 }) {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(1);
@@ -71,21 +73,21 @@ function PickerDialog({
     <div className="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <div className="picker__inner">
         {onClose && (
-          <button className="picker__close" onClick={onClose} aria-label="Cerrar selector">
+          <button className="picker__close" onClick={onClose} aria-label={t("picker.close")}>
             ✕
           </button>
         )}
         <h1 id="picker-title" className="picker__title">
-          ¿Quién está mirando?
+          {t("picker.title")}
         </h1>
         <p className="picker__subtitle">
-          Elegí un perfil para votar, reseñar y recibir recomendaciones a tu medida.
+          {t("picker.subtitle")}
         </p>
 
         <input
           className="picker__search"
           type="search"
-          placeholder="Buscar perfil (ej. usr_0042)"
+          placeholder={t("picker.search")}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -96,7 +98,7 @@ function PickerDialog({
 
         {load.status === "error" && items.length === 0 ? (
           <div className="picker__state">
-            <p>No pudimos cargar los perfiles.</p>
+            <p>{t("picker.loadError")}</p>
             <button
               className="btn btn--ghost"
               onClick={() => {
@@ -104,11 +106,11 @@ function PickerDialog({
                 setRetry((n) => n + 1);
               }}
             >
-              Reintentar
+              {t("common.retry")}
             </button>
           </div>
         ) : load.status === "ok" && items.length === 0 ? (
-          <p className="picker__state">No hay perfiles que coincidan con “{term}”.</p>
+          <p className="picker__state">{t("picker.noMatch", { term })}</p>
         ) : (
           <ul className="picker__grid">
             {items.map((profile) => (
@@ -139,7 +141,7 @@ function PickerDialog({
               setPage((p) => p + 1);
             }}
           >
-            Ver más perfiles
+            {t("picker.more")}
           </button>
         )}
       </div>

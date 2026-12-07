@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Component, Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useAssistantStatus } from "@/components/AssistantStatusProvider";
+import { useI18n } from "@/components/LanguageProvider";
 import { PosterImage } from "@/components/PosterImage";
 import { ApiError } from "@/lib/client-api";
 import type { ChatEvent, ChatMovie, ChatReply, ChatTurn } from "@/lib/types";
@@ -12,20 +13,19 @@ import { BotMessageSquare, SendHorizontal, Square, X } from "lucide-react";
 // cliente (sessionStorage) y se manda completo en cada mensaje.
 
 const STORAGE_KEY = "dcicflix.chat";
-const UNAVAILABLE = "El asistente no está disponible en este momento. Probá de nuevo en un rato.";
-const TIMEOUT = "El asistente tardó demasiado en responder. Probá de nuevo o con una pregunta más corta.";
-const STOPPED = "_(Respuesta detenida.)_";
 // Sin datos del stream durante este tiempo, se corta del lado del cliente. El
 // assistant espera hasta ~55 s el primer fragmento (criterios + modelo), así
 // que normalmente el error llega antes desde el servidor.
 const STALL_MS = 90_000;
 // A partir de acá se avisa que la respuesta está tardando.
 const SLOW_MS = 15_000;
-const SUGGESTIONS = [
-  "Recomendame una película de ciencia ficción de los años 90 con un giro inesperado",
-  "¿Qué tienen en común Inception e Interstellar?",
-  "¿Cómo se llama la saga donde aparecen Yoda y C3PO?",
-];
+const SUGGESTIONS = ["chat.suggestion1", "chat.suggestion2", "chat.suggestion3"] as const;
+
+/** Mensajes de error del stream, en el idioma de la interfaz. */
+interface StreamMessages {
+  unavailable: string;
+  timeout: string;
+}
 
 type Entry =
   | (ChatTurn & { movies?: ChatMovie[]; streaming?: boolean })
@@ -54,6 +54,7 @@ async function streamChat(
   messages: ChatTurn[],
   onDelta: (text: string) => void,
   signal: AbortSignal,
+  msgs: StreamMessages,
 ): Promise<ChatReply> {
   // Watchdog: si el stream se queda sin datos (proxy o LLM colgados), se
   // corta con un mensaje de timeout en lugar de esperar indefinidamente.
@@ -64,9 +65,9 @@ async function streamChat(
     stallTimer = setTimeout(() => stall.abort(), STALL_MS);
   };
   try {
-    return await readChat(messages, onDelta, AbortSignal.any([signal, stall.signal]), kick);
+    return await readChat(messages, onDelta, AbortSignal.any([signal, stall.signal]), kick, msgs.unavailable);
   } catch (err) {
-    if (stall.signal.aborted && !signal.aborted) throw new ApiError(504, TIMEOUT);
+    if (stall.signal.aborted && !signal.aborted) throw new ApiError(504, msgs.timeout);
     throw err;
   } finally {
     clearTimeout(stallTimer);
@@ -78,6 +79,7 @@ async function readChat(
   onDelta: (text: string) => void,
   signal: AbortSignal,
   onData: () => void,
+  unavailable: string,
 ): Promise<ChatReply> {
   const res = await fetch("/api/chat", {
     method: "POST",
@@ -91,7 +93,7 @@ async function readChat(
     // cosa (404 sin la ruta, 502 del proxy, 500) se muestra como no disponible.
     const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
     const ownMessage = (res.status === 400 || res.status === 503) && typeof data?.error === "string";
-    throw new ApiError(res.status, ownMessage ? (data.error as string) : UNAVAILABLE);
+    throw new ApiError(res.status, ownMessage ? (data.error as string) : unavailable);
   }
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -110,14 +112,14 @@ async function readChat(
       try {
         event = JSON.parse(line) as ChatEvent;
       } catch {
-        throw new ApiError(502, UNAVAILABLE);
+        throw new ApiError(502, unavailable);
       }
       if (event.type === "delta") onDelta(event.text);
       else if (event.type === "done") return { reply: event.reply, movies: event.movies };
       else throw new ApiError(503, event.error);
     }
   }
-  throw new ApiError(503, UNAVAILABLE);
+  throw new ApiError(503, unavailable);
 }
 
 /**
@@ -155,6 +157,7 @@ export function ChatAssistant() {
 
 function ChatPanel() {
   const { status, chatReady, recheck } = useAssistantStatus();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
@@ -237,7 +240,10 @@ function ChatPanel() {
     };
 
     try {
-      const res = await streamChat(turns, onDelta, controller.signal);
+      const res = await streamChat(turns, onDelta, controller.signal, {
+        unavailable: t("chat.unavailable"),
+        timeout: t("chat.timeout"),
+      });
       setEntries([...history, { role: "assistant", content: res.reply, movies: res.movies }]);
     } catch (err) {
       if (controller.signal.aborted) {
@@ -246,13 +252,13 @@ function ChatPanel() {
         if (stoppedRef.current) {
           setEntries(
             text.trim()
-              ? [...history, { role: "assistant", content: `${text.trim()}\n\n${STOPPED}` }]
-              : [...history, { role: "error", content: "Cancelaste la consulta." }],
+              ? [...history, { role: "assistant", content: `${text.trim()}\n\n${t("chat.stopped")}` }]
+              : [...history, { role: "error", content: t("chat.cancelled") }],
           );
         }
         return;
       }
-      const message = err instanceof ApiError ? err.message : UNAVAILABLE;
+      const message = err instanceof ApiError ? err.message : t("chat.unavailable");
       setEntries([...history, { role: "error", content: message }]);
       recheck();
     } finally {
@@ -297,8 +303,8 @@ function ChatPanel() {
   const notice = chatReady
     ? null
     : status?.llm
-      ? "Estamos cargando el catálogo; el asistente estará listo en unos segundos."
-      : "El asistente dejó de estar disponible. El resto de DCIC-Flix funciona normalmente.";
+      ? t("chat.loadingCatalog")
+      : t("chat.gone");
 
   return (
     <>
@@ -307,8 +313,8 @@ function ChatPanel() {
         className={`chat-fab${open ? " chat-fab--open" : ""}`}
         onClick={toggle}
         aria-expanded={open}
-        aria-label={open ? "Cerrar asistente cinéfilo" : "Abrir asistente cinéfilo"}
-        title="Asistente cinéfilo"
+        aria-label={open ? t("chat.close") : t("chat.open")}
+        title={t("chat.title")}
       >
         {open ? (
           <X aria-hidden="true" />
@@ -322,18 +328,18 @@ function ChatPanel() {
           <header className="chat__head">
             <div>
               <h2 id={titleId} className="chat__title">
-                Asistente cinéfilo
+                {t("chat.title")}
               </h2>
-              <p className="chat__subtitle">Recomienda películas del catálogo de DCIC-Flix</p>
+              <p className="chat__subtitle">{t("chat.subtitle")}</p>
             </div>
             {entries.length > 0 && (
               <button
                 type="button"
                 className="chat__clear"
                 onClick={reset}
-                title="Empezar una conversación nueva"
+                title={t("chat.newConversationHint")}
               >
-                Nueva conversación
+                {t("chat.newConversation")}
               </button>
             )}
           </header>
@@ -347,12 +353,12 @@ function ChatPanel() {
           <div className="chat__messages" ref={listRef} aria-live="polite" aria-busy={pending}>
             {entries.length === 0 && (
               <div className="chat__empty">
-                <p>Preguntame por géneros, épocas, directores o qué tienen en común dos películas.</p>
+                <p>{t("chat.intro")}</p>
                 <ul className="chat__suggestions">
-                  {SUGGESTIONS.map((s) => (
-                    <li key={s}>
-                      <button type="button" className="chat__suggestion" onClick={() => send(s)}>
-                        {s}
+                  {SUGGESTIONS.map((key) => (
+                    <li key={key}>
+                      <button type="button" className="chat__suggestion" onClick={() => send(t(key))}>
+                        {t(key)}
                       </button>
                     </li>
                   ))}
@@ -365,7 +371,7 @@ function ChatPanel() {
                 <div key={i} className="chat__msg chat__msg--error" role="alert">
                   <p>{entry.content}</p>
                   <button type="button" className="chat__retry" onClick={retry} disabled={pending}>
-                    Reintentar
+                    {t("common.retry")}
                   </button>
                 </div>
               ) : (
@@ -383,7 +389,7 @@ function ChatPanel() {
             )}
 
             {pending && entries.at(-1)?.role === "user" && (
-              <div className="chat__msg chat__msg--assistant chat__typing" aria-label="El asistente está escribiendo">
+              <div className="chat__msg chat__msg--assistant chat__typing" aria-label={t("chat.typing")}>
                 <span />
                 <span />
                 <span />
@@ -391,7 +397,7 @@ function ChatPanel() {
             )}
             {pending && slow && (
               <p className="chat__slow" role="status">
-                Está tardando más de lo normal: el modelo corre en CPU. Podés esperar o detener la respuesta.
+                {t("chat.slow")}
               </p>
             )}
           </div>
@@ -404,7 +410,7 @@ function ChatPanel() {
             }}
           >
             <label className="sr-only" htmlFor={`${titleId}-input`}>
-              Escribí tu pregunta
+              {t("chat.inputLabel")}
             </label>
             <textarea
               id={`${titleId}-input`}
@@ -412,7 +418,7 @@ function ChatPanel() {
               className="chat__input"
               rows={1}
               maxLength={2000}
-              placeholder="¿Qué querés ver hoy?"
+              placeholder={t("chat.placeholder")}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
@@ -427,13 +433,13 @@ function ChatPanel() {
                 type="button"
                 className="chat__send chat__send--stop"
                 onClick={stop}
-                aria-label="Detener respuesta"
-                title="Detener respuesta"
+                aria-label={t("chat.stop")}
+                title={t("chat.stop")}
               >
                 <Square aria-hidden="true" />
               </button>
             ) : (
-              <button type="submit" className="chat__send" disabled={!input.trim()} aria-label="Enviar">
+              <button type="submit" className="chat__send" disabled={!input.trim()} aria-label={t("chat.send")}>
                 <SendHorizontal aria-hidden="true" />
               </button>
             )}

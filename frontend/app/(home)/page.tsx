@@ -8,7 +8,7 @@ import { RecommendedRow } from "@/components/Recommendations";
 import { SortSelect } from "@/components/SortSelect";
 import { backendGet } from "@/lib/backend";
 import { query } from "@/lib/client-api";
-import { pluralize } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
 import { DEFAULT_SORT, parseSort, sortParam } from "@/lib/sort";
 import type { GenreList, MovieSummary, Paginated } from "@/lib/types";
 
@@ -26,6 +26,7 @@ function pageNumber(value: string | null): number {
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
+  const { t, tn, genre: genreLabel } = await getI18n();
   const genre = single(params.genre);
   const q = single(params.q);
   const page = pageNumber(single(params.page));
@@ -53,7 +54,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   // Hero y recomendaciones sólo en la portada (página 1, sin filtros ni orden).
   const isFront = !filtered && page === 1 && sort === DEFAULT_SORT;
   const featured = isFront ? movies.items.find((m) => m.poster && m.plot) : undefined;
-  const heading = q ? `Resultados para “${q}”` : (genre ?? "Catálogo completo");
+  const heading = q ? t("catalog.resultsFor", { q }) : genre ? genreLabel(genre) : t("catalog.all");
 
   return (
     <>
@@ -63,19 +64,19 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <div className="catalog__head">
           <h2 className="catalog__title">
             {heading}
-            {genre && q && <span className="catalog__context"> en {genre}</span>}
+            {genre && q && <span className="catalog__context"> {t("catalog.inGenre", { genre: genreLabel(genre) })}</span>}
           </h2>
           <div className="catalog__tools">
             <span className="muted">
-              {pluralize(movies.total, "película", "películas")}
-              {movies.totalPages > 1 && ` · página ${page.toLocaleString("es-AR")} de ${movies.totalPages.toLocaleString("es-AR")}`}
+              {tn("catalog.movies", movies.total)}
+              {movies.totalPages > 1 && ` · ${t("catalog.pageOf", { page, total: movies.totalPages })}`}
             </span>
             <SortSelect value={sort} genre={genre} q={q} />
           </div>
         </div>
         <GenreBar genres={genres.items} active={genre} q={q} sort={sort} />
         {movies.items.length === 0 ? (
-          <p className="catalog__empty">No encontramos películas que coincidan. Probá con otro título o género.</p>
+          <p className="catalog__empty">{t("catalog.empty")}</p>
         ) : (
           <>
             <ul className="grid">
@@ -91,7 +92,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               basePath="/"
               params={keep}
               anchor="catalogo"
-              label="Paginación del catálogo"
+              label={t("catalog.pagination")}
             />
           </>
         )}

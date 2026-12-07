@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Languages } from "lucide-react";
 import { useAssistantStatus } from "@/components/AssistantStatusProvider";
-import { useContentLanguage } from "@/components/LanguageProvider";
+import { useContentLanguage, useI18n } from "@/components/LanguageProvider";
 import type { LanguageCode } from "@/lib/languages";
 import { peekTranslation, requestTranslation, type TranslationResult } from "@/lib/translation";
 
@@ -20,19 +20,20 @@ interface Props {
  * Texto del catálogo en el idioma elegido en el header. Mientras se traduce
  * (o si no se puede) muestra el original, así la página nunca se rompe. Sin
  * el servicio de traducción se muestra el original, sin avisos (el selector
- * de idioma tampoco aparece).
+ * sigue cambiando el idioma de la interfaz).
  */
 export function TranslatedText({ text, keep = [], className, quiet = false }: Props) {
   const { language } = useContentLanguage();
+  const { t } = useI18n();
   const { llmAvailable, recheck } = useAssistantStatus();
   const lang: LanguageCode | null =
-    llmAvailable && language && language !== "original" ? language : null;
+    llmAvailable && language !== "original" ? language : null;
   const { result, pending } = useTranslation(lang, text, keep);
   const [showOriginal, setShowOriginal] = useState(false);
   const unavailable = result !== undefined && "error" in result && result.error === "unavailable";
 
   // Si la traducción falló por falta de servicio, reconsultar el estado: si
-  // el LLM se cayó, el selector y este texto vuelven al original.
+  // el LLM se cayó, este texto vuelve al original.
   useEffect(() => {
     if (unavailable) recheck();
   }, [unavailable, recheck]);
@@ -47,16 +48,16 @@ export function TranslatedText({ text, keep = [], className, quiet = false }: Pr
       </p>
       {pending && (
         <span className="translated__note translated__note--pending" role="status">
-          <Languages aria-hidden="true" /> Traduciendo…
+          <Languages aria-hidden="true" /> {t("translated.pending")}
         </span>
       )}
       {translated && (
         <span className="translated__note">
           <Languages aria-hidden="true" />
-          {showOriginal ? "Texto original" : "Traducido con IA"}
+          {showOriginal ? t("translated.original") : t("translated.ai")}
           <span aria-hidden="true">·</span>
           <button type="button" className="translated__toggle" onClick={() => setShowOriginal((v) => !v)}>
-            {showOriginal ? "Ver traducción" : "Ver original"}
+            {showOriginal ? t("translated.showTranslation") : t("translated.showOriginal")}
           </button>
         </span>
       )}
@@ -64,8 +65,8 @@ export function TranslatedText({ text, keep = [], className, quiet = false }: Pr
         <span className="translated__note">
           <Languages aria-hidden="true" />
           {result.error === "unavailable"
-            ? "La traducción no está disponible ahora: se muestra el original."
-            : "No se pudo traducir: se muestra el original."}
+            ? t("translated.unavailable")
+            : t("translated.failed")}
         </span>
       )}
     </div>

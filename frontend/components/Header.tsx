@@ -6,12 +6,13 @@ import { Suspense, useEffect, useState } from "react";
 import { Languages, Search } from "lucide-react";
 import { useAssistantStatus } from "@/components/AssistantStatusProvider";
 import { Avatar } from "@/components/Avatar";
-import { useContentLanguage } from "@/components/LanguageProvider";
+import { useContentLanguage, useI18n } from "@/components/LanguageProvider";
 import { LogoMark } from "@/components/Logo";
 import { useActiveUser } from "@/components/UserProvider";
-import { DEFAULT_LANGUAGE, LANGUAGES, isContentLanguage } from "@/lib/languages";
+import { LANGUAGES, isContentLanguage } from "@/lib/languages";
 
 export function Header() {
+  const { t } = useI18n();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -23,7 +24,7 @@ export function Header() {
 
   return (
     <header className={`header${scrolled ? " header--solid" : ""}`}>
-      <Link href="/" className="brand" aria-label="DCIC-Flix, inicio">
+      <Link href="/" className="brand" aria-label={t("header.home")}>
         <LogoMark className="brand__mark" size={34} />
         <span className="brand__word">
           DCIC<span className="brand__dot">·</span>Flix
@@ -44,6 +45,7 @@ export function Header() {
 }
 
 function SearchBox() {
+  const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -73,10 +75,10 @@ function SearchBox() {
   return (
     <label className="search">
       <Search className="search__icon" aria-hidden="true" />
-      <span className="sr-only">Buscar por título</span>
+      <span className="sr-only">{t("header.searchLabel")}</span>
       <input
         type="search"
-        placeholder="Títulos…"
+        placeholder={t("header.searchPlaceholder")}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
@@ -85,21 +87,20 @@ function SearchBox() {
 }
 
 /**
- * Idioma de los textos del catálogo (sinopsis y reseñas), traducidos con IA.
- * Sólo se ofrece si el servicio de traducción (el LLM) está disponible.
+ * Idioma de la interfaz y de los textos del catálogo (sinopsis y reseñas).
+ * La interfaz se traduce siempre (diccionarios propios); el catálogo, con IA,
+ * sólo si el LLM está disponible: si no, queda en el original.
  */
 function LanguageSelect() {
   const { language, setLanguage } = useContentLanguage();
   const { llmAvailable } = useAssistantStatus();
-  if (!llmAvailable) return null;
-  const label = "Idioma de sinopsis y reseñas";
+  const { t } = useI18n();
   return (
-    <label className="lang-select" title={`${label} (traducción con IA)`}>
+    <label className="lang-select" title={t(llmAvailable ? "header.languageHintAi" : "header.languageHint")}>
       <Languages className="lang-select__icon" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{t("header.language")}</span>
       <select
-        value={language ?? DEFAULT_LANGUAGE}
-        disabled={language === undefined}
+        value={language}
         onChange={(e) => {
           if (isContentLanguage(e.target.value)) setLanguage(e.target.value);
         }}
@@ -109,7 +110,7 @@ function LanguageSelect() {
             {l.label}
           </option>
         ))}
-        <option value="original">Original</option>
+        <option value="original">{t("header.original")}</option>
       </select>
     </label>
   );
@@ -117,13 +118,14 @@ function LanguageSelect() {
 
 function ProfileButton() {
   const { user, openPicker } = useActiveUser();
+  const { t } = useI18n();
   if (!user) return <span className="profile-btn profile-btn--placeholder" aria-hidden="true" />;
   return (
-    <button className="profile-btn" onClick={openPicker} title="Cambiar de perfil">
+    <button className="profile-btn" onClick={openPicker} title={t("header.switchProfile")}>
       <Avatar id={user.id} name={user.name} size={34} />
       <span className="profile-btn__label">
         <span className="profile-btn__name">{user.name ?? user.id}</span>
-        <span className="profile-btn__hint">Cambiar perfil</span>
+        <span className="profile-btn__hint">{t("header.switchProfileShort")}</span>
       </span>
     </button>
   );

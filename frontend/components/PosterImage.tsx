@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/LanguageProvider";
 
 // Muchos posters del dataset apuntan a URLs caídas: si falla la carga se
 // muestra una portada tipográfica con el título.
@@ -15,6 +16,7 @@ export function PosterImage({
   className?: string;
   eager?: boolean;
 }) {
+  const { t } = useI18n();
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
@@ -28,7 +30,7 @@ export function PosterImage({
   return (
     <img
       src={src}
-      alt={`Poster de ${title}`}
+      alt={t("poster.alt", { title })}
       className={className}
       loading={eager ? "eager" : "lazy"}
       decoding="async"

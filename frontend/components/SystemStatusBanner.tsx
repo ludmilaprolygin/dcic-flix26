@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PHASE_LABEL, useSystemStatus } from "@/components/SystemStatusProvider";
+import { useI18n } from "@/components/LanguageProvider";
+import { useSystemStatus } from "@/components/SystemStatusProvider";
 import type { SystemPhase } from "@/lib/types";
 
 // Aviso global del estado transitorio. Visible mientras el sistema está en
@@ -13,6 +14,7 @@ const READY_NOTICE_MS = 4000;
 const STEPS: SystemPhase[] = ["BOOTSTRAPPING", "CLEANING", "INDEXING"];
 
 export function SystemStatusBanner() {
+  const { t } = useI18n();
   const { status } = useSystemStatus();
   const phase = status?.phase ?? null;
 
@@ -41,8 +43,8 @@ export function SystemStatusBanner() {
           ✓
         </span>
         <div>
-          <p className="status-banner__title">Todo listo</p>
-          <p className="status-banner__detail">Recomendaciones y reseñas habilitadas.</p>
+          <p className="status-banner__title">{t("status.readyTitle")}</p>
+          <p className="status-banner__detail">{t("status.readyDetail")}</p>
         </div>
       </div>
     );
@@ -57,11 +59,11 @@ export function SystemStatusBanner() {
       <span className="status-banner__pulse" aria-hidden="true" />
       <div className="status-banner__body">
         <p className="status-banner__title">
-          {PHASE_LABEL[status.phase]}
+          {t(`phase.${status.phase}`)}
           {percent != null && <span className="status-banner__percent"> · {Math.round(percent)}%</span>}
           <span className="status-banner__step muted">
             {" "}
-            (paso {step + 1} de {STEPS.length})
+            {t("status.step", { step: step + 1, total: STEPS.length })}
           </span>
         </p>
         {detail && <p className="status-banner__detail">{detail}</p>}
@@ -72,8 +74,7 @@ export function SystemStatusBanner() {
           <span style={percent != null ? { width: `${Math.min(100, Math.max(0, percent))}%` } : undefined} />
         </div>
         <p className="status-banner__hint">
-          Podés explorar el catálogo y leer reseñas. Las recomendaciones y el envío de reseñas se habilitan solos al
-          terminar.
+          {t("status.hint")}
         </p>
       </div>
     </div>

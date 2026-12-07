@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/LanguageProvider";
 import { MovieCard } from "@/components/MovieCard";
-import { PHASE_LABEL, useSystemStatus } from "@/components/SystemStatusProvider";
+import { useSystemStatus } from "@/components/SystemStatusProvider";
 import { ApiError, apiGet } from "@/lib/client-api";
 import type { MovieSummary } from "@/lib/types";
 
@@ -31,6 +32,7 @@ export function MovieRow<T extends { items: MovieSummary[] }>({
   /** Sin padding lateral propio (para usar dentro de la ficha). */
   inset?: boolean;
 }) {
+  const { t } = useI18n();
   const { status, ready } = useSystemStatus();
   const [fetched, setFetched] = useState<Fetched<T> | null>(null);
   const [retry, setRetry] = useState(0);
@@ -83,8 +85,8 @@ export function MovieRow<T extends { items: MovieSummary[] }>({
               <p className="row__notice-title">{waitingText}</p>
               <p className="row__notice-detail">
                 {status && status.phase !== "READY"
-                  ? `${PHASE_LABEL[status.phase]}${status.progress?.percent != null ? ` · ${status.progress.percent}%` : ""}`
-                  : "Se habilita automáticamente cuando el recomendador esté listo."}
+                  ? `${t(`phase.${status.phase}`)}${status.progress?.percent != null ? ` · ${status.progress.percent}%` : ""}`
+                  : t("row.enabledWhenReady")}
               </p>
               {status?.progress?.percent != null && status.phase !== "READY" && (
                 <div className="row__progress">
@@ -96,9 +98,9 @@ export function MovieRow<T extends { items: MovieSummary[] }>({
         </div>
       ) : current?.status === "error" ? (
         <div className="row__message">
-          <p>No pudimos cargar esta sección.</p>
+          <p>{t("row.loadError")}</p>
           <button className="btn btn--ghost" onClick={() => setRetry((n) => n + 1)}>
-            Reintentar
+            {t("common.retry")}
           </button>
         </div>
       ) : data && data.items.length === 0 ? (
@@ -111,6 +113,7 @@ export function MovieRow<T extends { items: MovieSummary[] }>({
 }
 
 function Track({ items }: { items: MovieSummary[] | null }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -131,7 +134,7 @@ function Track({ items }: { items: MovieSummary[] | null }) {
   return (
     <div className="row__viewport">
       {items && !edges.start && (
-        <button className="row__nav row__nav--prev" onClick={() => scroll(-1)} aria-label="Anteriores">
+        <button className="row__nav row__nav--prev" onClick={() => scroll(-1)} aria-label={t("row.prev")}>
           ‹
         </button>
       )}
@@ -153,7 +156,7 @@ function Track({ items }: { items: MovieSummary[] | null }) {
             ))}
       </ul>
       {items && !edges.end && (
-        <button className="row__nav row__nav--next" onClick={() => scroll(1)} aria-label="Siguientes">
+        <button className="row__nav row__nav--next" onClick={() => scroll(1)} aria-label={t("row.next")}>
           ›
         </button>
       )}

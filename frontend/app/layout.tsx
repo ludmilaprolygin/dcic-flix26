@@ -8,26 +8,32 @@ import { ProfilePicker } from "@/components/ProfilePicker";
 import { SystemStatusBanner } from "@/components/SystemStatusBanner";
 import { SystemStatusProvider } from "@/components/SystemStatusProvider";
 import { UserProvider } from "@/components/UserProvider";
+import { i18nFor } from "@/lib/i18n";
+import { getContentLanguage, getI18n } from "@/lib/i18n/server";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "DCIC-Flix", template: "%s · DCIC-Flix" },
-  description: "Catálogo de películas con reseñas de la comunidad y recomendaciones personalizadas.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: { default: "DCIC-Flix", template: "%s · DCIC-Flix" },
+    description: t("meta.description"),
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#070912",
   colorScheme: "dark",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const language = await getContentLanguage();
   return (
-    <html lang="es">
+    <html lang={i18nFor(language).lang}>
       <body>
         <SystemStatusProvider>
           <UserProvider>
             <AssistantStatusProvider>
-              <LanguageProvider>
+              <LanguageProvider initial={language}>
                 <Header />
                 <main>{children}</main>
                 <ProfilePicker />
