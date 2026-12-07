@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Languages, Search } from "lucide-react";
+import { useAssistantStatus } from "@/components/AssistantStatusProvider";
 import { Avatar } from "@/components/Avatar";
 import { useContentLanguage } from "@/components/LanguageProvider";
 import { LogoMark } from "@/components/Logo";
@@ -83,9 +84,14 @@ function SearchBox() {
   );
 }
 
-/** Idioma de los textos del catálogo (sinopsis y reseñas), traducidos con IA. */
+/**
+ * Idioma de los textos del catálogo (sinopsis y reseñas), traducidos con IA.
+ * Sólo se ofrece si el servicio de traducción (el LLM) está disponible.
+ */
 function LanguageSelect() {
   const { language, setLanguage } = useContentLanguage();
+  const { llmAvailable } = useAssistantStatus();
+  if (!llmAvailable) return null;
   const label = "Idioma de sinopsis y reseñas";
   return (
     <label className="lang-select" title={`${label} (traducción con IA)`}>

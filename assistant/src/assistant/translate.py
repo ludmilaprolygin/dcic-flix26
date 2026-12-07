@@ -8,6 +8,7 @@ no está, se traduce igual sin caché.
 import hashlib
 import logging
 import re
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -15,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.collection import Collection
 from pymongo.errors import PyMongoError
 
-from assistant.llm import LLMUnavailable, Ollama
+from assistant.llm import LLMTimeout, LLMUnavailable, Ollama
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +32,8 @@ LANGUAGES: dict[str, str] = {
 }
 
 MAX_TEXT_CHARS = 5000
+# Un reintento sólo vale la pena si queda tiempo para una traducción entera.
+MIN_RETRY_SECONDS = 20.0
 
 _SYSTEM_PROMPT = """You are a professional translator for a movie website. \
 Translate the user's message into {language}.
@@ -59,6 +62,21 @@ _QUOTES = "\"'«»“”„"
 
 class UnsupportedLanguage(ValueError):
     pass
+
+
+class _Deadline:
+    """Tiempo restante de un pedido: el timeout vale para el texto completo,
+    reintentos incluidos, así el pedido no supera el tope del backend."""
+
+    def __init__(self, seconds: float):
+        self._end = time.monotonic() + seconds
+        self._min_retry = min(MIN_RETRY_SECONDS, seconds / 2)
+
+    def remaining(self) -> float:
+        return max(0.0, self._end - time.monotonic())
+
+    def allows_retry(self) -> bool:
+        return self.remaining() >= self._min_retry
 
 
 class TranslateRequest(BaseModel):
@@ -165,28 +183,38 @@ class Translator:
         if misses and not request.cached_only:
             if not self._llm.available():
                 raise LLMUnavailable("modelo no disponible")
-            for i in misses:
-                translated = self._translate_one(target, texts[i], request.keep)
+            deadline = _Deadline(self._timeout)
+            for n, i in enumerate(misses):
+                if n > 0 and not deadline.allows_retry():
+                    # Lo que no entra en el tope vuelve en null (original en la UI).
+                    log.info("traducción: %d textos sin tiempo", len(misses) - n)
+                    break
+                translated = self._translate_one(target, texts[i], request.keep, deadline)
                 if translated is not None:
                     results[i] = translated
                     self._store(target, texts[i], translated)
         return TranslateResponse(target=target, translations=results)
 
-    def _translate_one(self, target: str, text: str, keep: list[str]) -> str | None:
+    def _translate_one(
+        self, target: str, text: str, keep: list[str], deadline: _Deadline
+    ) -> str | None:
         names = names_in(text, keep)
-        output = self._ask(target, text, names)
-        if output is None:
-            output = self._ask(target, text, names)  # un reintento si no servía
-        elif lost := missing_names(output, names):
+        output = self._ask(target, text, names, deadline)
+        if output is None and deadline.allows_retry():
+            output = self._ask(target, text, names, deadline)  # un reintento si no servía
+        elif output is not None and (lost := missing_names(output, names)):
             # El modelo tradujo algún título ("The Godfather" → "El Padrino").
             # Pedírselo con palabras no alcanza; con esos nombres reemplazados
             # por marcadores [T1], [T2]… sí los respeta y después se restauran.
             masked, marks = mask_names(text, lost)
-            try:
-                retry = self._ask(target, masked, [n for n in names if n not in lost], marks)
-            except LLMUnavailable as exc:
-                log.info("reintento de traducción omitido: %s", exc)
-                retry = None
+            retry = None
+            if deadline.allows_retry():
+                kept = [n for n in names if n not in lost]
+                try:
+                    retry = self._ask(target, masked, kept, deadline, marks)
+                except LLMUnavailable as exc:
+                    # Hay una traducción válida (con algún título traducido): se usa.
+                    log.info("reintento de traducción omitido: %s", exc)
             if retry is not None and all(m in retry for m in marks):
                 output = unmask_names(retry, marks)
         if output is None:
@@ -194,7 +222,12 @@ class Translator:
         return output
 
     def _ask(
-        self, target: str, text: str, names: list[str], marks: dict[str, str] | None = None
+        self,
+        target: str,
+        text: str,
+        names: list[str],
+        deadline: _Deadline,
+        marks: dict[str, str] | None = None,
     ) -> str | None:
         system = _SYSTEM_PROMPT.format(language=LANGUAGES[target])
         if names:
@@ -205,7 +238,10 @@ class Translator:
             {"role": "system", "content": system},
             {"role": "user", "content": text},
         ]
-        return clean_output(text, self._llm.translate(messages, len(text), self._timeout))
+        timeout = deadline.remaining()
+        if timeout <= 0:
+            raise LLMTimeout("sin tiempo para traducir")
+        return clean_output(text, self._llm.translate(messages, len(text), timeout))
 
     def _lookup(self, target: str, texts: list[str]) -> dict[str, str]:
         if self._cache is None or not texts:

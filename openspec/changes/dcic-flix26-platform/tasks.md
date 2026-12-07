@@ -70,10 +70,10 @@
 
 ## 9. LLM en la UX (valor agregado)
 
-- [ ] 9.1 Implementar traducción multilingüe de sinopsis/tramas/reseñas preservando nombres propios y títulos; verificar al menos español y un segundo idioma.
-- [ ] 9.2 Integrar el selector de idioma y mostrar textos traducidos con fallback al original si falla; verificar que la interfaz no se rompe sin LLM.
-- [ ] 9.3 Implementar el asistente cinéfilo conversacional con respuestas basadas en el catálogo; verificar consultas de recomendación y de relación entre películas.
-- [ ] 9.4 Manejar timeouts/no disponibilidad del LLM en la UX; verificar mensajes controlados y que el resto de la interfaz sigue operativa.
+- [X] 9.1 Implementar traducción multilingüe de sinopsis/tramas/reseñas preservando nombres propios y títulos; verificar al menos español y un segundo idioma.
+- [X] 9.2 Integrar el selector de idioma y mostrar textos traducidos con fallback al original si falla; verificar que la interfaz no se rompe sin LLM.
+- [X] 9.3 Implementar el asistente cinéfilo conversacional con respuestas basadas en el catálogo; verificar consultas de recomendación y de relación entre películas.
+- [X] 9.4 Manejar timeouts/no disponibilidad del LLM en la UX; verificar mensajes controlados y que el resto de la interfaz sigue operativa.
 
 ## 10. Hardening y entrega
 

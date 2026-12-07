@@ -17,6 +17,10 @@ class LLMUnavailable(Exception):
     pass
 
 
+class LLMTimeout(LLMUnavailable):
+    """El modelo está pero no respondió a tiempo (CPU saturada, texto largo)."""
+
+
 # Respuestas cortas: en CPU cada token cuesta ~0,1 s.
 _ANSWER_OPTIONS = {"temperature": 0.4, "num_predict": 320, "num_ctx": 4096}
 
@@ -86,6 +90,9 @@ class Ollama:
                 data.get("eval_duration", 0) / 1e9,
             )
             return data["message"]["content"]
+        except httpx.TimeoutException as exc:
+            # El modelo sigue cargado: no se invalida la caché de disponibilidad.
+            raise LLMTimeout(f"{type(exc).__name__}: {exc}") from exc
         except (httpx.HTTPError, KeyError, ValueError) as exc:
             # Si el modelo no está, que /status lo refleje sin esperar la caché.
             self._available = (0.0, False)
@@ -156,6 +163,8 @@ class Ollama:
                             data.get("eval_count"),
                             data.get("eval_duration", 0) / 1e9,
                         )
+        except httpx.TimeoutException as exc:
+            raise LLMTimeout(f"{type(exc).__name__}: {exc}") from exc
         except (httpx.HTTPError, ValueError) as exc:
             self._available = (0.0, False)
             raise LLMUnavailable(f"{type(exc).__name__}: {exc}") from exc

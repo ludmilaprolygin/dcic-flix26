@@ -2,6 +2,7 @@
 
 import logging
 import re
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -20,7 +21,7 @@ from assistant.criteria import (
     normalize,
     unbold,
 )
-from assistant.llm import LLMUnavailable, Ollama
+from assistant.llm import LLMTimeout, LLMUnavailable, Ollama
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +43,8 @@ ayudar con películas.
 7. Respondé en el mismo idioma en que te escribe el usuario."""
 
 UNAVAILABLE = "El asistente no está disponible en este momento. Probá de nuevo en un rato."
+TIMEOUT = "El asistente tardó demasiado en responder. Probá de nuevo o con una pregunta más corta."
+CUT_SHORT = "_(La respuesta se cortó porque estaba tardando demasiado.)_"
 
 # "algo parecido a Inception": usar la película nombrada como punto de partida.
 _SIMILAR = re.compile(
@@ -179,14 +182,43 @@ class ChatService:
 
     def stream(self, prepared: "Prepared") -> Iterator[dict[str, Any]]:
         """Eventos NDJSON: `delta` con cada fragmento, `done` con la respuesta
-        validada (reemplaza al texto acumulado) o `error`."""
+        validada (reemplaza al texto acumulado) o `error`.
+
+        Si se vence `chat_max_seconds` o el modelo deja de responder a mitad
+        de camino, se entrega lo generado hasta ahí con una aclaración; sin
+        nada generado, un `error` con el motivo.
+        """
         parts: list[str] = []
+        deadline = time.monotonic() + self._settings.chat_max_seconds
+        chunks = self._llm.stream_answer(prepared.prompt)
+        cut_short = False
         try:
-            for chunk in self._llm.stream_answer(prepared.prompt):
-                parts.append(chunk)
-                yield {"type": "delta", "text": chunk}
-            final = self.finalize("".join(parts).strip(), prepared)
+            try:
+                for chunk in chunks:
+                    parts.append(chunk)
+                    yield {"type": "delta", "text": chunk}
+                    if time.monotonic() > deadline:
+                        log.warning(
+                            "chat: tope de %.0fs alcanzado", self._settings.chat_max_seconds
+                        )
+                        cut_short = True
+                        break
+            except LLMTimeout as exc:
+                if not "".join(parts).strip():
+                    raise
+                log.warning("chat cortado a mitad de camino: %s", exc)
+                cut_short = True
+            finally:
+                chunks.close()  # cierra la conexión con Ollama: deja de generar
+
+            reply = "".join(parts).strip()
+            if cut_short:
+                reply += "\n\n" + CUT_SHORT
+            final = self.finalize(reply, prepared)
             yield {"type": "done", **final.model_dump()}
+        except LLMTimeout as exc:
+            log.warning("chat sin respuesta a tiempo: %s", exc)
+            yield {"type": "error", "error": TIMEOUT}
         except (LLMUnavailable, CatalogUnavailable) as exc:
             log.warning("chat interrumpido: %s", exc)
             yield {"type": "error", "error": UNAVAILABLE}
