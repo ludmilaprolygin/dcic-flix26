@@ -66,7 +66,7 @@
 - [ ] 8.3 Persistir artefactos en `rec_artifacts` y cargarlos en arranque tibio; verificar que un reinicio queda operativo en pocos segundos sin reentrenar.
 - [ ] 8.4 Agregar benchmark de latencia y verificar `< 100 ms` para ambos endpoints con carga concurrente.
 - [ ] 8.5 Implementar respaldo para usuarios sin historial y películas sin vecinos; verificar que no devuelven error.
-- [ ] 8.6 Conectar las secciones "Recomendadas para vos" y "Películas similares" del frontend al backend; verificar que se habilitan sólo en `READY`.
+- [X] 8.6 Conectar las secciones "Recomendadas para vos" y "Películas similares" del frontend al backend; verificar que se habilitan sólo en `READY`.
 
 ## 9. LLM en la UX (valor agregado)
 
