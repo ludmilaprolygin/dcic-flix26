@@ -6,6 +6,7 @@ import { useI18n } from "@/components/LanguageProvider";
 import { Stars } from "@/components/Ratings";
 import { TranslatedText } from "@/components/TranslatedText";
 import { useActiveUser } from "@/components/UserProvider";
+import { normalizeReviewsPage } from "@/lib/api-adapters";
 import { apiGet, query } from "@/lib/client-api";
 import type { Paginated, Review } from "@/lib/types";
 
@@ -47,10 +48,10 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
 
   useEffect(() => {
     const controller = new AbortController();
-    apiGet<Paginated<Review>>(
-      `/api/movies/${encodeURIComponent(movieId)}/reviews${query({ page, limit: PAGE_SIZE })}`,
-      controller.signal,
-    )
+    // El backend pagina las reseñas en el detalle (`GET /api/movies/:id`);
+    // no expone `GET /api/movies/:id/reviews`.
+    apiGet<unknown>(`/api/movies/${encodeURIComponent(movieId)}${query({ page, limit: PAGE_SIZE })}`, controller.signal)
+      .then(normalizeReviewsPage)
       .then((data) => {
         setItems((prev) => (page === 1 ? data.items : [...prev, ...data.items]));
         setMeta(data);
