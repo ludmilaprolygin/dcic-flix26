@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PosterImage } from "@/components/PosterImage";
+import { TranslatedText } from "@/components/TranslatedText";
 import { CommunityBadge, ImdbBadge } from "@/components/Ratings";
 import { formatRuntime } from "@/lib/format";
 import type { MovieSummary } from "@/lib/types";
@@ -25,7 +26,7 @@ export function Hero({ movie }: { movie: MovieSummary }) {
             <CommunityBadge stats={movie.reviews} />
             <ImdbBadge imdb={movie.imdb} />
           </div>
-          {movie.plot && <p className="hero__plot">{movie.plot}</p>}
+          {movie.plot && <TranslatedText className="hero__plot" text={movie.plot} keep={[movie.title]} />}
           <div className="hero__actions">
             <Link href={`/movie/${movie.id}`} className="btn btn--primary">
               ▶ Ver ficha
