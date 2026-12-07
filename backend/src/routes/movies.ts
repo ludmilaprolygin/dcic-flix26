@@ -1,11 +1,40 @@
 import type { FastifyInstance } from "fastify";
 import { ObjectId, type Db, type Document, type Filter } from "mongodb";
+import { z } from "zod";
+import {
+  publishInteractionCreated,
+  type InteractionCreatedEvent
+} from "../lib/interaction-publisher.js";
 import {
   movieListQuerySchema,
   paginationMetadata,
   paginationQuerySchema,
   queryError
 } from "../lib/pagination.js";
+
+const UUID_V4_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const interactionBodySchema = z
+  .object({
+    userId: z
+      .string()
+      .regex(/^usr_\d{4}$/)
+      .refine((value) => {
+        const numericId = Number(value.slice(4));
+        return numericId >= 1 && numericId <= 2000;
+      }),
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().max(2000).transform((value) => value.trim())
+  })
+  .strict();
+
+type InteractionPublisher = (event: InteractionCreatedEvent) => Promise<void>;
+
+type LifecycleDocument = Document & {
+  _id: string;
+  phase?: unknown;
+};
 
 const movieSummaryProjection = {
   title: 1,
@@ -59,9 +88,14 @@ function parseMovieId(value: string) {
   return new ObjectId(value);
 }
 
-export function registerMovieRoutes(app: FastifyInstance, db: Db) {
+export function registerMovieRoutes(
+  app: FastifyInstance,
+  db: Db,
+  publishInteraction: InteractionPublisher = publishInteractionCreated
+) {
   const movies = db.collection<Document>("movies");
   const reviews = db.collection<Document>("reviews");
+  const systemStatus = db.collection<LifecycleDocument>("system_status");
 
   app.get("/api/movies", async (request, reply) => {
     const parsedQuery = movieListQuerySchema.safeParse(request.query);
@@ -144,5 +178,85 @@ export function registerMovieRoutes(app: FastifyInstance, db: Db) {
       reviews: movieReviews.map(serializeReview),
       pagination: paginationMetadata(page, limit, totalItems)
     };
+  });
+
+  app.post<{
+    Params: { id: string };
+    Body: unknown;
+  }>("/api/movies/:id/reviews", async (request, reply) => {
+    const idempotencyKey = request.headers["idempotency-key"];
+    if (typeof idempotencyKey !== "string" || !UUID_V4_PATTERN.test(idempotencyKey)) {
+      return reply.code(400).send({
+        error: "invalid_idempotency_key",
+        message: "Se requiere un header Idempotency-Key con formato UUID v4."
+      });
+    }
+
+    const parsedBody = interactionBodySchema.safeParse(request.body);
+    if (!parsedBody.success) {
+      return reply.code(400).send({
+        error: "invalid_interaction",
+        message: "El usuario, la calificación o el comentario no son válidos.",
+        details: parsedBody.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message
+        }))
+      });
+    }
+
+    const movieId = parseMovieId(request.params.id);
+    if (!movieId) {
+      return reply.code(404).send({
+        error: "movie_not_found",
+        message: "No se encontró la película solicitada."
+      });
+    }
+
+    const status = await systemStatus.findOne({ _id: "lifecycle" });
+    if (!status) {
+      return reply.code(503).send({
+        error: "system_status_unavailable",
+        message: "El sistema todavía no está listo para recibir reseñas."
+      });
+    }
+    if (status.phase !== "READY") {
+      return reply.code(409).send({
+        error: "system_not_ready",
+        message: "El catálogo todavía se está preparando. Intentá nuevamente más tarde."
+      });
+    }
+
+    const movie = await movies.findOne({ _id: movieId }, { projection: { _id: 1 } });
+    if (!movie) {
+      return reply.code(404).send({
+        error: "movie_not_found",
+        message: "No se encontró la película solicitada."
+      });
+    }
+
+    const occurredAt = new Date().toISOString();
+    const event: InteractionCreatedEvent = {
+      eventId: idempotencyKey,
+      type: "interaction.created",
+      version: 1,
+      occurredAt,
+      payload: {
+        ...parsedBody.data,
+        movieId: movieId.toHexString(),
+        createdAt: occurredAt
+      }
+    };
+
+    try {
+      await publishInteraction(event);
+    } catch (error) {
+      request.log.error({ err: error, eventId: event.eventId }, "Failed to publish interaction");
+      return reply.code(503).send({
+        error: "event_publish_failed",
+        message: "No se pudo enviar la reseña. Intentá nuevamente."
+      });
+    }
+
+    return reply.code(202).send({ eventId: event.eventId, status: "accepted" });
   });
 }
