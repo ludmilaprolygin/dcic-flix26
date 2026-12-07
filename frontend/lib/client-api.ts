@@ -32,7 +32,14 @@ export async function apiPost<T>(
     const message = typeof data?.error === "string" ? data.error : `Error ${res.status} al enviar a ${path}`;
     throw new ApiError(res.status, message);
   }
-  return (await res.json()) as T;
+  // Un 202/204 puede venir sin cuerpo: la aceptación la da el status, no el JSON.
+  const text = await res.text();
+  if (!text) return null as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null as T;
+  }
 }
 
 /** UUID v4. `crypto.randomUUID` sólo existe en contextos seguros (https/localhost). */
