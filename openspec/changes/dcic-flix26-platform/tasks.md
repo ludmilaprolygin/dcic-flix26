@@ -39,12 +39,12 @@
 
 ## 5. Agente de saneamiento (reglas)
 
-- [ ] 5.1 Implementar la detección de estado crudo/saneado con `cleaning_runs` y fingerprint; verificar que un segundo arranque omite la limpieza.
-- [ ] 5.2 Implementar deduplicación de películas con registro de auditoría; verificar que no quedan duplicados y que se contabilizan.
-- [ ] 5.3 Implementar normalización de year, runtime, genres, imdb.rating y título; verificar contra muestras corruptas conocidas (`"1994"`, `"2015è"`, `"120 min"`, negativas, `"Action, Drama"`).
-- [ ] 5.4 Implementar purga/clasificación de comentarios basura y normalización de fechas a ISO; verificar con muestras (`"..."`, `""`, `"none"`, `"test"`).
-- [ ] 5.5 Implementar eliminación de reseñas huérfanas y resolución de votos duplicados con regla determinística; verificar que la integridad referencial se mantiene.
-- [ ] 5.6 Publicar `data.clean.ready` al finalizar y marcar la corrida como completada; verificar el evento en RabbitMQ y el estado en `cleaning_runs`.
+- [x] 5.1 Implementar la detección de estado crudo/saneado con `cleaning_runs` y fingerprint; verificar que un segundo arranque omite la limpieza.
+- [x] 5.2 Implementar deduplicación de películas con registro de auditoría; verificar que no quedan duplicados y que se contabilizan.
+- [x] 5.3 Implementar normalización de year, runtime, genres, imdb.rating y título; verificar contra muestras corruptas conocidas (`"1994"`, `"2015è"`, `"120 min"`, negativas, `"Action, Drama"`).
+- [x] 5.4 Implementar purga/clasificación de comentarios basura y normalización de fechas a ISO; verificar con muestras (`"..."`, `""`, `"none"`, `"test"`).
+- [x] 5.5 Implementar eliminación de reseñas huérfanas y resolución de votos duplicados con regla determinística; verificar que la integridad referencial se mantiene.
+- [x] 5.6 Publicar `data.clean.ready` al finalizar y marcar la corrida como completada; verificar el evento en RabbitMQ y el estado en `cleaning_runs`.
 
 ## 6. Auditoría y `/audit`
 

@@ -134,6 +134,8 @@ services:
       # con backoff) antes de imputar con el fallback léxico (source=fallback).
       LLM_WAIT_TIMEOUT: "300"
       HEARTBEAT_FILE: /tmp/heartbeat
+    volumes:
+      - ./dataset:/dataset:ro
     networks:
       - data_net
       - mq_net
