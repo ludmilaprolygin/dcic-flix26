@@ -17,6 +17,8 @@ interface Props {
   keep?: string[];
   /** Reseña aceptada por el backend que el ingest-worker todavía no persistió. */
   pending?: Review | null;
+  /** La reseña pendiente no apareció tras los reintentos de recarga. */
+  pendingStale?: boolean;
   /** Al cambiar, recarga la primera página en segundo plano. */
   refreshKey?: number;
   /** Se llama cuando la reseña pendiente ya aparece en el listado. */
@@ -26,7 +28,7 @@ interface Props {
 const sameReview = (a: Review, b: Review) =>
   a.userId === b.userId && a.rating === b.rating && a.comment.trim() === b.comment.trim();
 
-export function ReviewsList({ movieId, keep, pending = null, refreshKey = 0, onSynced }: Props) {
+export function ReviewsList({ movieId, keep, pending = null, pendingStale = false, refreshKey = 0, onSynced }: Props) {
   const { user } = useActiveUser();
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Review[]>([]);
@@ -84,17 +86,22 @@ export function ReviewsList({ movieId, keep, pending = null, refreshKey = 0, onS
     <div className="reviews">
       <ul className="reviews__list">
         {pending && !synced && (
-          <li className="review review--mine review--pending">
+          <li className={`review review--mine review--pending${pendingStale ? " review--stale" : ""}`}>
             <Avatar id={pending.userId} name={pending.userName} size={44} />
             <div className="review__body">
               <div className="review__head">
                 <span className="review__author">
                   {pending.userName ?? pending.userId}
-                  <span className="review__mine-tag">Procesando…</span>
+                  <span className="review__mine-tag">{pendingStale ? "En cola" : "Procesando…"}</span>
                 </span>
                 {pending.rating !== null && <Stars value={pending.rating} size="sm" />}
               </div>
               {pending.comment && <p className="review__comment">{pending.comment}</p>}
+              {pendingStale && (
+                <p className="review__pending-note muted">
+                  Tu reseña fue aceptada pero todavía no se publicó. Va a aparecer cuando termine de procesarse.
+                </p>
+              )}
             </div>
           </li>
         )}
