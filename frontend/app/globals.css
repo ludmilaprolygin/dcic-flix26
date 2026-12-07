@@ -1546,6 +1546,122 @@ a.pagination__step:hover {
   }
 }
 
+/* ---------- Banner de estado del sistema ---------- */
+
+.status-banner {
+  position: fixed;
+  left: clamp(16px, 3vw, 32px);
+  bottom: clamp(16px, 3vw, 32px);
+  z-index: 44;
+  display: flex;
+  gap: 12px;
+  width: min(380px, calc(100vw - 2 * clamp(16px, 3vw, 32px) - 72px));
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 0.88rem;
+  animation: fade-in 0.3s ease;
+}
+
+.status-banner p {
+  margin: 0;
+}
+
+.status-banner__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.status-banner__pulse {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--brand-red);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-red) 60%, transparent);
+  animation: pulse 1.4s ease-out infinite;
+}
+
+.status-banner__title {
+  font-weight: 700;
+}
+
+.status-banner__percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.status-banner__step {
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.status-banner__detail,
+.status-banner__hint {
+  color: var(--muted);
+}
+
+.status-banner__detail {
+  margin-top: 2px !important;
+}
+
+.status-banner__hint {
+  margin-top: 10px !important;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.status-banner__progress {
+  position: relative;
+  height: 4px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.status-banner__progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand-blue), var(--accent));
+  transition: width 0.6s ease;
+}
+
+.status-banner__progress--indeterminate span {
+  width: 35%;
+  animation: status-indeterminate 1.4s ease-in-out infinite;
+}
+
+@keyframes status-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+
+.status-banner--ready {
+  align-items: center;
+  border-color: color-mix(in srgb, #3ecf8e 45%, transparent);
+}
+
+.status-banner__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #3ecf8e 22%, transparent);
+  color: #3ecf8e;
+  font-weight: 800;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 900px) {

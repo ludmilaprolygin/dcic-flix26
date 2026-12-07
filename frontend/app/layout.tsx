@@ -5,6 +5,7 @@ import { ChatAssistant } from "@/components/ChatAssistant";
 import { Header } from "@/components/Header";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { ProfilePicker } from "@/components/ProfilePicker";
+import { SystemStatusBanner } from "@/components/SystemStatusBanner";
 import { SystemStatusProvider } from "@/components/SystemStatusProvider";
 import { UserProvider } from "@/components/UserProvider";
 import "./globals.css";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Header />
                 <main>{children}</main>
                 <ProfilePicker />
+                <SystemStatusBanner />
                 <BackToTop />
                 <ChatAssistant />
               </LanguageProvider>

@@ -24,9 +24,9 @@
 
 - [ ] 3.1 Crear la colección `system_status` y las transiciones `BOOTSTRAPPING → CLEANING → INDEXING → READY`; verificar que el documento refleja la fase con `mongosh`.
 - [ ] 3.2 Implementar `GET /api/status` en `backend`; verificar que devuelve la fase actual y el progreso.
-- [ ] 3.3 Implementar en `frontend` el banner de estado transitorio y el polling a `/api/status`; verificar que se muestra durante fases no listas.
-- [ ] 3.4 Aplicar gating: recomendaciones en espera y formulario de voto deshabilitado cuando no está `READY`; verificar manualmente en cold start que el catálogo y reseñas siguen navegables.
-- [ ] 3.5 Verificar el desbloqueo automático al pasar a `READY` sin recargar la página.
+- [X] 3.3 Implementar en `frontend` el banner de estado transitorio y el polling a `/api/status`; verificar que se muestra durante fases no listas.
+- [X] 3.4 Aplicar gating: recomendaciones en espera y formulario de voto deshabilitado cuando no está `READY`; verificar manualmente en cold start que el catálogo y reseñas siguen navegables.
+- [X] 3.5 Verificar el desbloqueo automático al pasar a `READY` sin recargar la página.
 
 ## 4. Ingesta asincrónica
 
