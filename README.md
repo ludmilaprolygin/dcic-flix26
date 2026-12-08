@@ -243,46 +243,49 @@ docker compose exec backend node -e "fetch('http://127.0.0.1:3001/api/audit/summ
 
 ### 5.1 Requisitos
 
-- Latencia **< 100 ms** por request y **ningún recómputo por petición**.
+- Latencia **< 100 ms** por request bajo carga concurrente y **cero recómputo por petición** (sin consultas a MongoDB ni inferencia en runtime).
 - Dos superficies en la UI: **"Recomendadas para vos"** (por usuario, en `/`) y **"Películas similares"** (por película, en `/movie/[id]`).
-- Datos disponibles: unas 20k películas con metadata rica (géneros, dirección, reparto, sinopsis), unas 61k reseñas explícitas 1..5 y 2000 usuarios sintéticos (`usr_0001`..`usr_2000`).
-- Warm start en segundos.
+- Datos disponibles: unas 20k películas con metadata rica (título, géneros, dirección, reparto, sinopsis), unas 61k reseñas explícitas `1..5` y 2000 usuarios sintéticos (`usr_0001`..`usr_2000`).
+- **Warm start** en pocos segundos desde volumen persistente (`rec_artifacts`) y respaldo garantizado ante *cold start* de usuarios o películas sin vecinos.
 
 ### 5.2 Modelo adoptado: híbrido precomputado
 
 ```mermaid
 flowchart LR
-    reviews[(reviews saneadas)] --> svd[SVD<br/>factorización matricial] --> topn[top-N por usuario<br/>2000 usuarios]
-    soup[(metadata soup)] --> tfidf[TF-IDF +<br/>similitud coseno] --> topk[top-K vecinos<br/>por película]
-    topn & topk --> art[(artefactos en<br/>rec_artifacts)] --> mem[dicts en memoria<br/>lookup O&#40;1&#41;]
+    reviews[(reviews saneadas)] --> svd[Funk-SVD<br/>50 factores · 20 épocas] --> topn[top-N por usuario<br/>excluye vistas]
+    soup[(metadata soup<br/>géneros ×2 + reparto + trama)] --> tfidf[TF-IDF 1-2 gramas +<br/>similitud coseno] --> topk[top-K vecinos<br/>por película]
+    movies[(catálogo + IMDb)] --> wr[Baseline IMDb WR<br/>global + por género]
+    topn & topk & wr --> art[(rec_artifacts/<br/>pkl + metadata.json)] --> mem[dicts en memoria<br/>lookup O&#40;1&#41; ASGI]
 ```
 
-**Componente colaborativo: "Recomendadas para vos".** Usa SVD (factorización de la matriz usuario × película, estilo Funk-SVD) entrenado sobre las reseñas **ya saneadas**: sin duplicados ni huérfanas, con notas imputadas. Aprende un vector latente por usuario y por película y predice `r̂(u,i) = μ + b_u + b_i + p_u · q_i`. Para cada uno de los 2000 usuarios se puntúan las películas que no vio y se guarda el top-N.
+**Componente colaborativo: "Recomendadas para vos".** Usa **Funk-SVD** (`scikit-surprise`, `n_factors=50`, `n_epochs=20`, `random_state=42`) entrenado sobre las reseñas **ya saneadas** (`rating` en `1..5`, sin huérfanas ni duplicadas). Aprende sesgos y vectores latentes de usuario y película y predice `r̂(u,i) = clip(μ + b_u + b_i + p_u · q_i, 1, 5)`. Para acelerar la indexación offline sin invocar predicciones individuales en Python, el puntaje se calcula matricialmente por batches de 256 usuarios (`pu @ qi.T`), se enmascaran con `-∞` las películas ya calificadas por cada usuario y se extrae el Top-N (`50`) con `np.argpartition`. Si un usuario tiene menos de `top_n` candidatas, se completa con el baseline global evitando duplicados o películas ya vistas.
 
-**Componente de contenido: "Películas similares".** Para cada película se arma una *metadata soup* con géneros, dirección, reparto principal y sinopsis. Se vectoriza con TF-IDF (n-gramas, stop-words) y se calcula la similitud coseno contra el catálogo. Se guarda el top-K de vecinos por película.
+**Componente de contenido: "Películas similares".** Para cada película se arma una *metadata soup* con título, **géneros repetidos ×2** (para dar mayor peso a la afinidad temática), dirección, hasta 8 integrantes del reparto y sinopsis (`fullplot` o `plot`). Se vectoriza con `TfidfVectorizer(stop_words="english", max_features=20_000, ngram_range=(1, 2), min_df=2, dtype=float32)` y se obtiene la similitud coseno por batches de 512 filas (`matrix @ matrix.T`, aprovechando la normalización L2 nativa de TF-IDF), guardando los Top-K (`50`) vecinos con similitud positiva por `movie_id`.
 
-**Re-ranking.** Los candidatos se reordenan con un baseline de calidad: rating IMDb ponderado por cantidad de votos, al estilo de la fórmula bayesiana `WR = v/(v+m)·R + m/(v+m)·C`. Así una película de nicho con poca evidencia no desplaza a una de calidad consistente.
+**Baseline global y respaldo (*cold start*).** Sobre el catálogo completo se precomputa el *weighted rating* bayesiano de IMDb:
 
-**Respaldo para cold start de usuario e ítem.**
-- Usuario sin historial (o con muy pocas reseñas): se devuelven las mejores películas por el baseline ponderado, sin error.
-- Película sin vecinos útiles (metadata pobre): se devuelven películas populares de sus mismos géneros.
+$$WR = \frac{v}{v + m} R + \frac{m}{v + m} C$$
 
-**Servicio.** El entrenamiento corre una sola vez al recibir `data.clean.ready`. Los resultados se guardan como artefactos (pickle/JSON) en el volumen `rec_artifacts`, etiquetados con el `datasetVersion`. En warm start se cargan directamente sin reentrenar. Los endpoints sólo hacen `dict[userId]` o `dict[movieId]` en memoria, así que el costo por request es O(1) más la serialización. Al terminar, el recomendador publica `recommender.ready` (`source: trained | artifacts`) y pasa `system_status` a `READY`.
+donde $C$ es la media global de ratings y $m$ el percentil 75 de votos (`P75`). Esto evita que películas con 1 o 2 votos altos desplacen títulos con respaldo estadístico sólido:
+- **Usuario sin historial o desconocido** (ej. `usr_9999`): devuelve directamente el Top-N de `fallback_popular` (`is_fallback: true`), nunca 404/500 ni lista vacía.
+- **Película sin vecinos TF-IDF o inexistente**: busca las mejores películas de su género principal en `genre_index[primary_genre]` y, si no hay coincidencia, cae a `fallback_popular` (`is_fallback: true`).
+
+**Servicio y ciclo de vida.** Al recibir `data.clean.ready` desde RabbitMQ, el recomendador construye todos los índices y los persiste de forma atómica (`flush` + `os.fsync` + `os.replace`) en `rec_artifacts/recommender_artifacts.pkl` y `metadata.json`. En un **warm start**, si los artefactos existen y coinciden con el esquema esperado, los carga en memoria en < 5 s sin reentrenar. Los endpoints HTTP (`/recommendations/{user_id}` y `/similar/{movie_id}`) pasan por una ruta rápida ASGI (`FastRecommenderASGI`) que resuelve en $O(1)$ contra los `dict` en RAM. Al quedar operativo, marca `system_status` como `READY` y publica `recommender.ready` (`source: "trained" | "artifacts"`).
 
 ### 5.3 Justificación
 
-| Criterio | Por qué SVD + TF-IDF |
+| Criterio | Por qué Funk-SVD + TF-IDF + Baseline WR |
 |---|---|
-| **Latencia < 100 ms** | Todo se precomputa y cada request es un lookup en un dict. La latencia no depende del tamaño del modelo. |
-| **Tamaño del dataset** | Con unas 61k reseñas y 20k películas la matriz es muy dispersa. SVD con regularización es el estándar probado para ese régimen y entrena en segundos en CPU. |
-| **Dos preguntas distintas** | "Qué le gusta a este usuario" es colaborativo; "qué se parece a esta película" es de contenido. TF-IDF sobre metadata funciona incluso para películas sin reseñas, justo donde el colaborativo falla. |
-| **Cold start** | El componente de contenido y el baseline ponderado cubren usuarios e ítems nuevos sin ramas de error. |
-| **Explicabilidad** | Los vecinos TF-IDF se explican por géneros, dirección y reparto compartidos, y el baseline es una fórmula pública. |
-| **Reproducibilidad** | Sin GPU ni descargas: el entrenamiento es determinístico y los artefactos persistidos hacen al warm start instantáneo. |
+| **Latencia < 100 ms** | Todo se precomputa offline; cada request es un lookup `O(1)` en un `dict` en RAM a través de `FastRecommenderASGI`. La latencia no escala con el tamaño del catálogo. |
+| **Régimen de datos** | Con ~61k reseñas sobre ~20k películas la matriz supera el 99.8% de dispersión. Funk-SVD regularizado captura gustos latentes mejor que k-NN por co-ocurrencias y entrena en segundos en CPU. |
+| **Dos preguntas distintas** | "Qué le gusta a este usuario" depende de patrones colaborativos (SVD); "qué se parece a esta película" depende de atributos intrínsecos (TF-IDF). Así las películas con 0 reseñas igual tienen vecinos de contenido. |
+| **Cold start sin errores** | El baseline `WR` (global y por género principal) garantiza respuestas válidas y de calidad consistente tanto para usuarios nuevos como para ítems pobres en metadata. |
+| **Explicabilidad** | Los vecinos TF-IDF se justifican por género, dirección, reparto y trama compartidos; la popularidad de respaldo usa la fórmula pública de IMDb. |
+| **Reproducibilidad y operación** | Sin GPU ni descarga de pesos externos: semilla fija (`42`), entrenamiento determinístico en CPU y persistencia atómica en `rec_artifacts` para reinicios instantáneos. |
 
 **Alternativas descartadas:**
-- Filtrado colaborativo neuronal (NCF), modelos sobre grafos y embeddings de LLM: más costo de entrenamiento y riesgo de alargar el cold start, sin una mejora medible con este volumen de datos.
-- k-NN calculado en cada request: viola el requisito de no recomputar por petición y su latencia crece con el catálogo.
+- **Filtrado colaborativo neuronal (NCF), GNNs o embeddings de LLM:** mayor costo de entrenamiento y dependencia de hardware/modelos externos sin una mejora comprobable para ~61k interacciones explícitas.
+- **k-NN / similitud vectorial calculada por request:** viola el requisito de cero recómputo online y acopla la latencia HTTP al tamaño del catálogo.
 
 ### 5.4 Uso en la interfaz
 
