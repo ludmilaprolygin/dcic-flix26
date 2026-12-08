@@ -179,7 +179,7 @@ Después de resolver duplicados, se migran los nombres de campo de la semilla al
 
 **Etapa 3. Imputación semántica con LLM (`reviews.rating_imputed`)**
 
-Las reseñas con `rating: null` y comentario útil se envían al LLM local (Ollama, `qwen2.5:1.5b`) con un prompt de análisis de sentimiento. El modelo debe devolver JSON con un entero 1..5 y una justificación breve, y la salida se valida estrictamente:
+Las reseñas con `rating: null` y comentario útil se envían al LLM local (Ollama, `qwen2.5:1.5b`) en lotes de hasta 2, con un prompt de análisis de sentimiento. Cada resultado conserva el id de su reseña para asociar nota y justificación correctamente. El modelo debe devolver JSON con un entero 1..5 y una justificación breve, y la salida se valida estrictamente:
 
 - `rating` entero en el rango 1..5; cualquier otra cosa se considera inválida.
 - Se persiste `before: null`, `after: n`, `reason: <justificación del modelo>`, `source: "llm"` y `llmModel`.
@@ -190,8 +190,8 @@ Se usa un SLM local y no una API externa para que la evaluación no dependa de c
 
 El LLM es opcional para que el sistema arranque:
 
-- El agente espera hasta `LLM_WAIT_TIMEOUT` (300 s) a que el modelo aparezca en `GET /api/tags`, con backoff.
-- Si no aparece, o si una respuesta es inválida o tarda demasiado, aplica un **fallback léxico determinístico** (léxico de sentimiento local) y registra el resultado como `source: "fallback"`.
+- El agente espera hasta `LLM_WAIT_TIMEOUT` (60 s por defecto) a que el modelo aparezca en `GET /api/tags`, con backoff.
+- Cada lote tiene un timeout de 15 s. Si el modelo no aparece, el lote falla o la respuesta no es válida, aplica un **fallback léxico determinístico** y registra el resultado como `source: "fallback"`. Un fallo aislado sólo afecta a ese lote; después de dos fallos consecutivos, desactiva Ollama para el resto de la corrida.
 - Ninguna nota queda fuera de 1..5, y el cold start termina con o sin LLM.
 
 Al finalizar, el agente marca la corrida como `completed` en `cleaning_runs`, pasa `system_status` a `INDEXING` y publica `data.clean.ready` (persistente) en RabbitMQ. La transición a `READY` le corresponde al recomendador.

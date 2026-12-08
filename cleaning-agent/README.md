@@ -20,11 +20,29 @@ persistent `data.clean.ready` event. The recommender owns the later transition
 to `READY`.
 
 Reviews whose `rating` is `null` or missing are imputed after duplicate votes
-are removed. The agent waits up to `LLM_WAIT_TIMEOUT` seconds for the configured
-`OLLAMA_MODEL` at `OLLAMA_URL`, then requests a JSON integer rating from 1 to 5
-and a justification. Invalid responses and request failures use a deterministic
-English/Spanish lexical fallback; every inferred rating is range-checked before
-it is persisted.
+are removed. Identical comments are inferred only once and the result is reused
+for every review that shares that text. The agent waits up to `LLM_WAIT_TIMEOUT`
+seconds for the configured `OLLAMA_MODEL` at `OLLAMA_URL`, then requests a
+JSON rating (1 to 5) and a short justification for each distinct comment. Each
+result includes the comment's batch id and is validated before persistence. A
+batch request has a configurable timeout (default 60 seconds); a failed batch
+uses the deterministic English/Spanish lexical fallback for that batch and
+retries Ollama on the next. After two consecutive batch failures, remaining
+batches use fallback without further Ollama requests.
+
+The imputation is tuned through environment variables:
+
+- `RATING_BATCH_SIZE` (default `2`): reviews per request. `qwen2.5:1.5b`
+  reliably returns structured JSON only for small batches, so keeping this low
+  is intentional.
+- `RATING_CONCURRENCY` (default `4`): batches inferred in parallel. The `llm`
+  service must expose at least the same `OLLAMA_NUM_PARALLEL` slots (compose
+  sets it to `4`) for the parallelism to translate into wall-clock savings.
+- `LLM_WAIT_TIMEOUT` (default `20`): seconds to wait for the model before
+  falling back, so a stack without the LLM does not stall the cold start.
+- `RATING_REQUEST_TIMEOUT` (default `60`): per-request timeout. It must be high
+  enough that concurrent batches sharing the CPU do not trip the timeout and
+  trigger the fallback.
 
 Each imputation creates a `reviews.rating_imputed` audit detail with the
 before/after values, justification, source (`llm` or `fallback`), and model when

@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from unittest.mock import Mock
 
+import pytest
 from bson import ObjectId
 from pymongo.collection import Collection
 
@@ -157,3 +158,192 @@ def test_pipeline_uses_deterministic_fallback_for_null_rating() -> None:
     assert persisted_rating == 4
     assert 1 <= persisted_rating <= 5
     assert recorder.sources["fallback"] == 1
+
+
+def test_pipeline_batches_missing_rating_inference_and_maps_results_by_review() -> None:
+    movie_id = ObjectId("65a000000000000000000031")
+    positive_id = ObjectId("65a000000000000000000032")
+    negative_id = ObjectId("65a000000000000000000033")
+    movie_collection = Mock()
+    movie_collection.find.return_value = [{"_id": movie_id, "title": "A Movie", "year": 2000}]
+    review_collection = Mock()
+    review_collection.find.return_value = [
+        {
+            "_id": positive_id,
+            "movieId": str(movie_id),
+            "userId": "usr_1",
+            "comment": "A wonderful movie",
+            "rating": None,
+        },
+        {
+            "_id": negative_id,
+            "movieId": str(movie_id),
+            "userId": "usr_2",
+            "comment": "A terrible movie",
+            "rating": None,
+        },
+    ]
+    audit_collection = Mock()
+    recorder = AuditRecorder(cast(Collection[dict[str, Any]], audit_collection), "run-3")
+
+    def infer_batch(comments: list[str]) -> list[SentimentAssessment]:
+        assert comments == ["A wonderful movie", "A terrible movie"]
+        return [
+            SentimentAssessment(rating=5, reason="Positive", source="llm"),
+            SentimentAssessment(rating=1, reason="Negative", source="llm"),
+        ]
+
+    CleaningPipeline(
+        movies=cast(Collection[dict[str, Any]], movie_collection),
+        reviews=cast(Collection[dict[str, Any]], review_collection),
+        audit=recorder,
+        rating_inferer=lexical_fallback,
+        rating_batch_inferer=infer_batch,
+    ).run()
+
+    persisted_ratings = {
+        call.args[0]["_id"]: call.args[1]["$set"]["rating"]
+        for call in review_collection.update_one.call_args_list
+    }
+    assert persisted_ratings == {positive_id: 5, negative_id: 1}
+    assert recorder.sources["llm"] == 2
+
+
+def test_pipeline_caps_ollama_batch_size_at_two() -> None:
+    movie_id = ObjectId("65a000000000000000000041")
+    comments = [f"Review number {index}" for index in range(5)]
+    movie_collection = Mock()
+    movie_collection.find.return_value = [{"_id": movie_id, "title": "A Movie", "year": 2000}]
+    review_collection = Mock()
+    review_collection.find.return_value = [
+        {
+            "_id": ObjectId(f"65a0000000000000000000{index + 50:02d}"),
+            "movieId": str(movie_id),
+            "userId": f"usr_{index}",
+            "comment": comment,
+            "rating": None,
+        }
+        for index, comment in enumerate(comments)
+    ]
+    audit_collection = Mock()
+    recorder = AuditRecorder(cast(Collection[dict[str, Any]], audit_collection), "run-4")
+    batch_sizes: list[int] = []
+
+    def infer_batch(batch_comments: list[str]) -> list[SentimentAssessment]:
+        batch_sizes.append(len(batch_comments))
+        return [
+            SentimentAssessment(rating=3, reason="Neutral", source="llm")
+            for _ in batch_comments
+        ]
+
+    CleaningPipeline(
+        movies=cast(Collection[dict[str, Any]], movie_collection),
+        reviews=cast(Collection[dict[str, Any]], review_collection),
+        audit=recorder,
+        rating_inferer=lexical_fallback,
+        rating_batch_inferer=infer_batch,
+    ).run()
+
+    assert batch_sizes == [2, 2, 1]
+    assert review_collection.update_one.call_count == len(comments)
+    assert recorder.sources["llm"] == len(comments)
+
+
+def test_pipeline_infers_identical_comments_only_once() -> None:
+    movie_id = ObjectId("65a000000000000000000061")
+    movie_collection = Mock()
+    movie_collection.find.return_value = [{"_id": movie_id, "title": "A Movie", "year": 2000}]
+    review_ids = [ObjectId(f"65a0000000000000000000{index:02d}") for index in range(62, 65)]
+    review_collection = Mock()
+    review_collection.find.return_value = [
+        {
+            "_id": review_id,
+            "movieId": str(movie_id),
+            "userId": f"usr_{index}",
+            "comment": "A wonderful movie",
+            "rating": None,
+        }
+        for index, review_id in enumerate(review_ids)
+    ]
+    audit_collection = Mock()
+    recorder = AuditRecorder(cast(Collection[dict[str, Any]], audit_collection), "run-5")
+    calls: list[list[str]] = []
+
+    def infer_batch(comments: list[str]) -> list[SentimentAssessment]:
+        calls.append(list(comments))
+        return [SentimentAssessment(rating=5, reason="Positive", source="llm") for _ in comments]
+
+    CleaningPipeline(
+        movies=cast(Collection[dict[str, Any]], movie_collection),
+        reviews=cast(Collection[dict[str, Any]], review_collection),
+        audit=recorder,
+        rating_inferer=lexical_fallback,
+        rating_batch_inferer=infer_batch,
+    ).run()
+
+    assert calls == [["A wonderful movie"]]
+    persisted_ratings = {
+        call.args[0]["_id"]: call.args[1]["$set"]["rating"]
+        for call in review_collection.update_one.call_args_list
+    }
+    assert persisted_ratings == {review_id: 5 for review_id in review_ids}
+    assert recorder.metrics["reviews.rating_imputed"] == len(review_ids)
+
+
+def test_pipeline_maps_concurrent_batches_back_to_each_comment() -> None:
+    movie_id = ObjectId("65a000000000000000000071")
+    comments = [f"Review comment {index}" for index in range(6)]
+    expected_ratings = {comment: (index % 5) + 1 for index, comment in enumerate(comments)}
+    movie_collection = Mock()
+    movie_collection.find.return_value = [{"_id": movie_id, "title": "A Movie", "year": 2000}]
+    review_collection = Mock()
+    review_collection.find.return_value = [
+        {
+            "_id": ObjectId(f"65a0000000000000000000{index + 80:02d}"),
+            "movieId": str(movie_id),
+            "userId": f"usr_{index}",
+            "comment": comment,
+            "rating": None,
+        }
+        for index, comment in enumerate(comments)
+    ]
+    audit_collection = Mock()
+    recorder = AuditRecorder(cast(Collection[dict[str, Any]], audit_collection), "run-6")
+
+    def infer_batch(batch: list[str]) -> list[SentimentAssessment]:
+        return [
+            SentimentAssessment(rating=expected_ratings[comment], reason="r", source="llm")
+            for comment in batch
+        ]
+
+    CleaningPipeline(
+        movies=cast(Collection[dict[str, Any]], movie_collection),
+        reviews=cast(Collection[dict[str, Any]], review_collection),
+        audit=recorder,
+        rating_inferer=lexical_fallback,
+        rating_batch_inferer=infer_batch,
+        rating_batch_size=2,
+        rating_concurrency=3,
+    ).run()
+
+    persisted_ratings = {
+        call.args[0]["_id"]: call.args[1]["$set"]["rating"]
+        for call in review_collection.update_one.call_args_list
+    }
+    expected = {
+        ObjectId(f"65a0000000000000000000{index + 80:02d}"): expected_ratings[comment]
+        for index, comment in enumerate(comments)
+    }
+    assert persisted_ratings == expected
+    assert recorder.sources["llm"] == len(comments)
+
+
+def test_pipeline_rejects_invalid_rating_concurrency() -> None:
+    with pytest.raises(ValueError):
+        CleaningPipeline(
+            movies=cast(Collection[dict[str, Any]], Mock()),
+            reviews=cast(Collection[dict[str, Any]], Mock()),
+            audit=cast(AuditRecorder, Mock()),
+            rating_inferer=lexical_fallback,
+            rating_concurrency=0,
+        )
