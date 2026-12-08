@@ -3,6 +3,7 @@ from unittest.mock import Mock
 import pytest
 
 from cleaning_agent.cleaning_runs import (
+    CLEANING_PIPELINE_VERSION,
     complete_cleaning_run,
     ensure_cleaning_run_indexes,
     find_completed_run,
@@ -21,7 +22,7 @@ def test_completed_run_is_matched_by_dataset_fingerprint() -> None:
     collection.find_one.assert_called_once_with(
         {
             "datasetVersion": "sha256:dataset-a",
-            "pipelineVersion": "4",
+            "pipelineVersion": CLEANING_PIPELINE_VERSION,
             "status": "completed",
         },
         sort=[("finishedAt", -1)],
@@ -35,7 +36,7 @@ def test_start_and_complete_cleaning_run() -> None:
     run_id = start_cleaning_run(collection, "sha256:dataset-a")
     inserted_run = collection.insert_one.call_args.args[0]
     assert inserted_run["runId"] == run_id
-    assert inserted_run["pipelineVersion"] == "4"
+    assert inserted_run["pipelineVersion"] == CLEANING_PIPELINE_VERSION
     assert inserted_run["status"] == "running"
 
     complete_cleaning_run(collection, run_id, {"normalized_years": 2})

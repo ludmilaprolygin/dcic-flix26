@@ -27,6 +27,7 @@ export const AUDIT_RULES: AuditRule[] = [
   { id: "reviews.date", label: "Fechas normalizadas", description: "Fechas convertidas a ISO o marcadas inválidas", entity: "review" },
   { id: "reviews.orphan", label: "Reseñas huérfanas eliminadas", description: "Reseñas de películas inexistentes", entity: "review" },
   { id: "reviews.duplicate_vote", label: "Votos duplicados resueltos", description: "Un único voto por usuario y película", entity: "review" },
+  { id: "reviews.rating", label: "Ratings de reseñas normalizados", description: "Ratings mal tipados o fuera de rango convertidos a entero 1..5", entity: "review" },
   { id: "reviews.rating_imputed", label: "Notas imputadas por el LLM", description: "Ratings nulos inferidos a partir del comentario", entity: "review" },
 ];
 

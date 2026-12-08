@@ -105,6 +105,24 @@ def normalize_imdb_rating(value: Any) -> float | None:
     return rating
 
 
+def normalize_review_rating(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        try:
+            number = float(value.strip())
+        except ValueError:
+            return None
+    elif isinstance(value, (int, float)):
+        number = float(value)
+    else:
+        return None
+    if not number.is_integer():
+        return None
+    rating = int(number)
+    return rating if 1 <= rating <= 5 else None
+
+
 def is_spam_comment(value: Any) -> bool:
     if not isinstance(value, str):
         return True
