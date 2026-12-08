@@ -24,6 +24,7 @@ from cleaning_agent.dataset_fingerprint import compute_dataset_fingerprint
 from cleaning_agent.events import publish_clean_ready
 from cleaning_agent.pipeline import CleaningPipeline
 from cleaning_agent.sentiment import (
+    BatchRatingInferer,
     OllamaSentimentClient,
     RatingInferer,
     lexical_fallback,
@@ -45,7 +46,10 @@ class Settings(BaseSettings):
     rabbitmq_url: str = "amqp://dcicflix:local-dev-rabbitmq@rabbitmq:5672"
     ollama_url: str = "http://llm:11434"
     ollama_model: str = "qwen2.5:1.5b"
-    llm_wait_timeout: int = 300
+    llm_wait_timeout: int = 20
+    rating_batch_size: int = 2
+    rating_concurrency: int = 4
+    rating_request_timeout: float = 60
     dataset_dir: Path = Path("/dataset")
     heartbeat_file: Path = Path("/tmp/heartbeat")
     heartbeat_interval: int = 10
@@ -155,14 +159,24 @@ def run_once(settings: Settings | None = None) -> dict[str, Any]:
             try:
                 reviews = database["reviews"]
                 rating_inferer: RatingInferer = lexical_fallback
+                rating_batch_inferer: BatchRatingInferer | None = None
                 missing_rating_count = reviews.count_documents({"rating": None})
                 with OllamaSentimentClient(
                     settings.ollama_url,
                     settings.ollama_model,
+                    request_timeout=settings.rating_request_timeout,
                 ) as ollama:
                     if missing_rating_count:
                         if ollama.wait_until_available(settings.llm_wait_timeout):
                             rating_inferer = ollama.infer_with_fallback
+                            rating_batch_inferer = ollama.infer_batch_with_fallback
+                            logger.info(
+                                "Ollama model %s ready; imputing in batches of %d with "
+                                "concurrency %d",
+                                settings.ollama_model,
+                                settings.rating_batch_size,
+                                settings.rating_concurrency,
+                            )
                         else:
                             logger.warning(
                                 "Ollama model %s unavailable after %s seconds; "
@@ -175,6 +189,9 @@ def run_once(settings: Settings | None = None) -> dict[str, Any]:
                         reviews=reviews,
                         audit=recorder,
                         rating_inferer=rating_inferer,
+                        rating_batch_inferer=rating_batch_inferer,
+                        rating_batch_size=settings.rating_batch_size,
+                        rating_concurrency=settings.rating_concurrency,
                     ).run()
                 _finish_audit_run(
                     audit_runs,

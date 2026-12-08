@@ -130,9 +130,15 @@ services:
       RABBITMQ_URL: *rabbit_uri
       OLLAMA_URL: http://llm:11434
       OLLAMA_MODEL: *ollama_model
-      # Segundos que espera a que OLLAMA_MODEL esté disponible (GET /api/tags
-      # con backoff) antes de imputar con el fallback léxico (source=fallback).
-      LLM_WAIT_TIMEOUT: "300"
+      # Segundos que espera a que OLLAMA_MODEL esté disponible antes de usar
+      # el fallback léxico. Las reseñas se imputan en lotes con timeout corto.
+      LLM_WAIT_TIMEOUT: "20"
+      # Imputación de sentimiento: tamaño de lote (2 es el máximo fiable para
+      # qwen2.5:1.5b con salida JSON) y lotes en paralelo. Requiere
+      # OLLAMA_NUM_PARALLEL >= RATING_CONCURRENCY en el servicio llm.
+      RATING_BATCH_SIZE: "2"
+      RATING_CONCURRENCY: "4"
+      RATING_REQUEST_TIMEOUT: "60"
       HEARTBEAT_FILE: /tmp/heartbeat
     volumes:
       - ./dataset:/dataset:ro
@@ -249,6 +255,10 @@ services:
     image: *ollama_image
     volumes:
       - ollama_models:/root/.ollama
+    # Permite atender varios lotes de imputación en paralelo desde el
+    # cleaning-agent (RATING_CONCURRENCY). Cada slot reserva memoria extra.
+    environment:
+      OLLAMA_NUM_PARALLEL: "4"
     networks:
       - llm_net
     healthcheck:

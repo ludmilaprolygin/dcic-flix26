@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,7 +18,7 @@ from cleaning_agent.cleaning_rules import (
     normalize_title,
     normalize_year,
 )
-from cleaning_agent.sentiment import RatingInferer
+from cleaning_agent.sentiment import BatchRatingInferer, RatingInferer, SentimentAssessment
 
 _MOVIE_COMPLETENESS_FIELDS = (
     "plot",
@@ -56,11 +57,21 @@ class CleaningPipeline:
         reviews: Collection[dict[str, Any]],
         audit: AuditRecorder,
         rating_inferer: RatingInferer,
+        rating_batch_inferer: BatchRatingInferer | None = None,
+        rating_batch_size: int = 2,
+        rating_concurrency: int = 1,
     ) -> None:
+        if rating_batch_size < 1:
+            raise ValueError("rating_batch_size must be greater than zero")
+        if rating_concurrency < 1:
+            raise ValueError("rating_concurrency must be greater than zero")
         self._movies = movies
         self._reviews = reviews
         self._audit = audit
         self._rating_inferer = rating_inferer
+        self._rating_batch_inferer = rating_batch_inferer
+        self._rating_batch_size = rating_batch_size
+        self._rating_concurrency = rating_concurrency
 
     def run(self) -> None:
         canonical_movie_ids, duplicate_movie_ids = self._normalize_and_deduplicate_movies()
@@ -319,12 +330,30 @@ class CleaningPipeline:
                 )
                 self._reviews.delete_one({"_id": review["_id"]})
 
+        rating_assessments: dict[str, SentimentAssessment] = {}
+        if self._rating_batch_inferer is not None:
+            pending_comments: list[str] = []
+            seen_comments: set[str] = set()
+            for review, _ in valid_reviews:
+                if _id_string(review["_id"]) in duplicate_review_ids:
+                    continue
+                if review.get("rating") is not None:
+                    continue
+                comment = str(review.get("comment", ""))
+                if comment in seen_comments:
+                    continue
+                seen_comments.add(comment)
+                pending_comments.append(comment)
+            rating_assessments = self._infer_comment_batches(pending_comments)
+
         for review, updates in valid_reviews:
             if _id_string(review["_id"]) in duplicate_review_ids:
                 continue
             rating = review.get("rating")
             if rating is None:
-                assessment = self._rating_inferer(str(review.get("comment", "")))
+                assessment = rating_assessments.get(str(review.get("comment", "")))
+                if assessment is None:
+                    assessment = self._rating_inferer(str(review.get("comment", "")))
                 if type(assessment.rating) is not int or not 1 <= assessment.rating <= 5:
                     raise ValueError("Inferred review rating must be an integer from 1 to 5")
                 updates["rating"] = assessment.rating
@@ -392,6 +421,37 @@ class CleaningPipeline:
                     update["$unset"] = unset_fields
                 self._reviews.update_one({"_id": review["_id"]}, update)
         self._audit.flush()
+
+    def _infer_comment_batches(
+        self, comments: list[str]
+    ) -> dict[str, SentimentAssessment]:
+        assessments: dict[str, SentimentAssessment] = {}
+        if not comments or self._rating_batch_inferer is None:
+            return assessments
+
+        batches = [
+            comments[start : start + self._rating_batch_size]
+            for start in range(0, len(comments), self._rating_batch_size)
+        ]
+
+        def infer(batch: list[str]) -> tuple[list[str], list[SentimentAssessment]]:
+            assert self._rating_batch_inferer is not None
+            return batch, self._rating_batch_inferer(batch)
+
+        if self._rating_concurrency > 1 and len(batches) > 1:
+            with ThreadPoolExecutor(max_workers=self._rating_concurrency) as executor:
+                results = list(executor.map(infer, batches))
+        else:
+            results = [infer(batch) for batch in batches]
+
+        for batch, batch_assessments in results:
+            if len(batch_assessments) != len(batch):
+                raise ValueError("Batch rating inferer must return one assessment per comment")
+            for comment, assessment in zip(batch, batch_assessments, strict=True):
+                if not isinstance(assessment, SentimentAssessment):
+                    raise TypeError("Batch rating inferer returned an invalid assessment")
+                assessments[comment] = assessment
+        return assessments
 
     def _record(
         self,

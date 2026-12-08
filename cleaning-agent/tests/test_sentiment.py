@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -44,6 +45,175 @@ def test_ollama_inference_accepts_only_valid_structured_output() -> None:
     assert result.rating == 5
     assert result.source == "llm"
     assert result.llm_model == "qwen2.5:1.5b"
+
+
+def test_ollama_batch_inference_preserves_ids_and_validates_each_result() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        input_reviews = json.loads(body["messages"][1]["content"])["reviews"]
+        assert [review["id"] for review in input_reviews] == [0, 1]
+        assert body["options"]["num_predict"] == 240
+        assert request.extensions["timeout"]["read"] == 60
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "results": [
+                                {
+                                    "id": 1,
+                                    "rating": 1,
+                                    "justification": "The review is negative.",
+                                },
+                                {
+                                    "id": 0,
+                                    "rating": 5,
+                                    "justification": "The review is positive.",
+                                },
+                            ]
+                        }
+                    )
+                }
+            },
+        )
+
+    with (
+        _client(handle) as http,
+        OllamaSentimentClient("http://ollama", "model", client=http) as ollama,
+    ):
+        results = ollama.infer_batch(["Loved it", "Hated it"])
+
+    assert [result.rating for result in results] == [5, 1]
+    assert all(result.source == "llm" for result in results)
+
+
+def test_invalid_batch_uses_fallback_and_retries_the_next_batch() -> None:
+    requests = 0
+
+    def handle(_: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        if requests == 1:
+            return httpx.Response(200, json={"message": {"content": '{"results": ['}})
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "results": [
+                                {
+                                    "id": 0,
+                                    "rating": 5,
+                                    "justification": "The review is positive.",
+                                }
+                            ]
+                        }
+                    )
+                }
+            },
+        )
+
+    with (
+        _client(handle) as http,
+        OllamaSentimentClient("http://ollama", "model", client=http) as ollama,
+    ):
+        first = ollama.infer_batch_with_fallback(["A great movie"])
+        second = ollama.infer_batch_with_fallback(["A terrible movie"])
+
+    assert requests == 2
+    assert first[0].source == "fallback"
+    assert second[0].source == "llm"
+    assert first[0].rating == 4
+    assert second[0].rating == 5
+
+
+def test_request_timeout_is_configurable() -> None:
+    seen: dict[str, float] = {}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen["read"] = request.extensions["timeout"]["read"]
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps({"rating": 4, "justification": "Fine."})
+                }
+            },
+        )
+
+    with (
+        _client(handle) as http,
+        OllamaSentimentClient(
+            "http://ollama", "model", client=http, request_timeout=25
+        ) as ollama,
+    ):
+        ollama.infer("A review")
+
+    assert seen["read"] == 25
+
+
+def test_batch_inference_with_fallback_is_thread_safe() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        inputs = json.loads(body["messages"][1]["content"])["reviews"]
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "results": [
+                                {
+                                    "id": item["id"],
+                                    "rating": 4,
+                                    "justification": "Grounded in the review.",
+                                }
+                                for item in inputs
+                            ]
+                        }
+                    )
+                }
+            },
+        )
+
+    with (
+        _client(handle) as http,
+        OllamaSentimentClient("http://ollama", "model", client=http) as ollama,
+    ):
+        comments = [f"Review number {index}" for index in range(16)]
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            results = list(
+                executor.map(
+                    lambda comment: ollama.infer_batch_with_fallback([comment])[0],
+                    comments,
+                )
+            )
+
+    assert [result.rating for result in results] == [4] * len(comments)
+    assert all(result.source == "llm" for result in results)
+
+
+def test_consecutive_batch_failures_eventually_disable_ollama() -> None:
+    requests = 0
+
+    def handle(_: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        return httpx.Response(503, json={"error": "model unavailable"})
+
+    with (
+        _client(handle) as http,
+        OllamaSentimentClient("http://ollama", "model", client=http) as ollama,
+    ):
+        results = [
+            ollama.infer_batch_with_fallback(["A great movie"])[0]
+            for _ in range(3)
+        ]
+
+    assert requests == 2
+    assert [result.source for result in results] == ["fallback", "fallback", "fallback"]
 
 
 @pytest.mark.parametrize(
