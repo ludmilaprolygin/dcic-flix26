@@ -32,10 +32,10 @@
 
 - [X] 4.1 Definir el envelope de eventos y la topología de RabbitMQ (exchange topic, colas durables, DLX/DLQ) en código versionado; verificar que las colas se crean solas al levantar.
 - [X] 4.2 Implementar la publicación de `interaction.created` desde `backend` con validación y clave de idempotencia; verificar con la consola de RabbitMQ que el mensaje se publica.
-- [ ] 4.3 Implementar `ingest-worker` con manual ack, persistencia en `reviews` e idempotencia por `eventId`; verificar que un envío del frontend termina persistido.
-- [ ] 4.4 Implementar la deduplicación de votos por `(userId,movieId)` y la derivación de huérfanos/veneno a la DLQ; verificar con casos de voto repetido y `movieId` inexistente.
-- [ ] 4.5 Conectar el formulario de voto+comentario del frontend al flujo asincrónico con feedback de aceptación/error; verificar que la UI no se bloquea y que el `POST` responde aceptado.
-- [ ] 4.6 Verificar durabilidad: reiniciar broker/worker con mensajes pendientes y comprobar que no se pierden.
+- [X] 4.3 Implementar `ingest-worker` con manual ack, persistencia en `reviews` e idempotencia por `eventId`; verificar que un envío del frontend termina persistido.
+- [X] 4.4 Implementar la deduplicación de votos por `(userId,movieId)` y la derivación de huérfanos/veneno a la DLQ; verificar con casos de voto repetido y `movieId` inexistente.
+- [X] 4.5 Conectar el formulario de voto+comentario del frontend al flujo asincrónico con feedback de aceptación/error; verificar que la UI no se bloquea y que el `POST` responde aceptado.
+- [X] 4.6 Verificar durabilidad: reiniciar broker/worker con mensajes pendientes y comprobar que no se pierden.
 
 ## 5. Agente de saneamiento (reglas)
 

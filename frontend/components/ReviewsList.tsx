@@ -55,6 +55,7 @@ export function ReviewsList({ movieId, keep, pending = null, pendingStale = fals
       .then((data) => {
         setItems((prev) => (page === 1 ? data.items : [...prev, ...data.items]));
         setMeta(data);
+        setError(false);
         setLoading(false);
       })
       .catch(() => {
