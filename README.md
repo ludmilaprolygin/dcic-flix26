@@ -174,6 +174,7 @@ Cada corrección registra un documento en `audit_details` (`before`, `after`, `r
 | `reviews.date` | Normaliza a `Date` UTC desde ISO, varios formatos de texto, epoch en segundos o milisegundos y `{"$date": …}`. |
 | `reviews.orphan` | Elimina reseñas de películas inexistentes, para mantener la integridad referencial. |
 | `reviews.duplicate_vote` | Deja un único voto por `(userId, movieId)`: el de fecha más reciente y, ante empate, el `_id` menor. Es la misma regla determinística que aplica `ingest-worker` en caliente. |
+| `reviews.rating` | Convierte el rating de la reseña a entero 1..5. Las cadenas numéricas (`"4"`) se parsean; los valores no numéricos, fraccionarios o fuera de rango pasan a `null` y quedan disponibles para la imputación con LLM. |
 
 Después de resolver duplicados, se migran los nombres de campo de la semilla al esquema canónico (`userId`, `movieId`, `createdAt`). Así el índice único `(userId, movieId)` vale sobre el dataset limpio.
 

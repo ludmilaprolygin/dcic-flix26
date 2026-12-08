@@ -14,6 +14,7 @@ from cleaning_agent.cleaning_rules import (
     normalize_genres,
     normalize_imdb_rating,
     normalize_review_date,
+    normalize_review_rating,
     normalize_runtime,
     normalize_title,
     normalize_year,
@@ -208,6 +209,7 @@ class CleaningPipeline:
     ) -> None:
         grouped_reviews: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
         valid_reviews: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        rating_normalizations: dict[str, tuple[Any, Any]] = {}
 
         for review in self._reviews.find({}):
             if is_spam_comment(review.get("comment")):
@@ -238,6 +240,13 @@ class CleaningPipeline:
                 continue
 
             updates: dict[str, Any] = {}
+            review_key = _id_string(review["_id"])
+            before_rating = review.get("rating")
+            normalized_rating = normalize_review_rating(before_rating)
+            if not comparable_values_equal(before_rating, normalized_rating):
+                review["rating"] = normalized_rating
+                updates["rating"] = normalized_rating
+                rating_normalizations[review_key] = (before_rating, normalized_rating)
             original_date = review.get("createdAt", review.get("date"))
             parsed_date = normalize_review_date(original_date)
             if original_date is not None and not isinstance(original_date, datetime):
@@ -349,6 +358,18 @@ class CleaningPipeline:
         for review, updates in valid_reviews:
             if _id_string(review["_id"]) in duplicate_review_ids:
                 continue
+            review_key = _id_string(review["_id"])
+            if review_key in rating_normalizations:
+                before_rating, coerced_rating = rating_normalizations[review_key]
+                self._record(
+                    "reviews.rating",
+                    "review",
+                    review["_id"],
+                    "rating",
+                    before_rating,
+                    coerced_rating,
+                    "Coerced the review rating to an integer from 1 to 5 or null when unrecoverable.",
+                )
             rating = review.get("rating")
             if rating is None:
                 assessment = rating_assessments.get(str(review.get("comment", "")))

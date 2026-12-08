@@ -7,6 +7,7 @@ from cleaning_agent.cleaning_rules import (
     normalize_genres,
     normalize_imdb_rating,
     normalize_review_date,
+    normalize_review_rating,
     normalize_runtime,
     normalize_title,
     normalize_year,
@@ -56,6 +57,28 @@ def test_normalize_runtime(value: object, expected: int | None) -> None:
 
 def test_normalize_genres_splits_trims_and_deduplicates() -> None:
     assert normalize_genres(" Action, Drama,action , ") == ["Action", "Drama"]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("4", 4),
+        (" 5 ", 5),
+        ("4.0", 4),
+        (3, 3),
+        (2.0, 2),
+        ("4.5", None),
+        (0, None),
+        (-1, None),
+        (6, None),
+        (999, None),
+        ("none", None),
+        (None, None),
+        (True, None),
+    ],
+)
+def test_normalize_review_rating(value: object, expected: int | None) -> None:
+    assert normalize_review_rating(value) == expected
 
 
 @pytest.mark.parametrize(

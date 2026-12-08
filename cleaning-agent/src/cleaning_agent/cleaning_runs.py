@@ -7,7 +7,7 @@ from uuid import uuid4
 from pymongo import DESCENDING
 from pymongo.collection import Collection
 
-CLEANING_PIPELINE_VERSION = "4"
+CLEANING_PIPELINE_VERSION = "5"
 
 
 def ensure_cleaning_run_indexes(collection: Collection[dict[str, Any]]) -> None:

@@ -20,10 +20,14 @@ persistent `data.clean.ready` event. The recommender owns the later transition
 to `READY`.
 
 Reviews whose `rating` is `null` or missing are imputed after duplicate votes
-are removed. Identical comments are inferred only once and the result is reused
-for every review that shares that text. The agent waits up to `LLM_WAIT_TIMEOUT`
-seconds for the configured `OLLAMA_MODEL` at `OLLAMA_URL`, then requests a
-JSON rating (1 to 5) and a short justification for each distinct comment. Each
+are removed. Before imputation, ratings are normalized to an integer from 1 to
+5: numeric strings such as `"4"` become `4`, while non-numeric, fractional, or
+out-of-range values become `null` and are then eligible for LLM imputation.
+Each coercion is recorded as `reviews.rating`. Identical comments are inferred
+only once and the result is reused for every review that shares that text. The
+agent waits up to `LLM_WAIT_TIMEOUT` seconds for the configured `OLLAMA_MODEL` at
+`OLLAMA_URL`, then requests a JSON rating (1 to 5) and a short justification for
+each distinct comment. Each
 result includes the comment's batch id and is validated before persistence. A
 batch request has a configurable timeout (default 60 seconds); a failed batch
 uses the deterministic English/Spanish lexical fallback for that batch and

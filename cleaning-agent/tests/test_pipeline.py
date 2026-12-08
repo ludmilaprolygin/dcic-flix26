@@ -338,6 +338,49 @@ def test_pipeline_maps_concurrent_batches_back_to_each_comment() -> None:
     assert recorder.sources["llm"] == len(comments)
 
 
+def test_pipeline_normalizes_review_rating_types_and_imputes_invalid_ones() -> None:
+    movie_id = ObjectId("65a000000000000000000091")
+    string_id = ObjectId("65a000000000000000000092")
+    out_of_range_id = ObjectId("65a000000000000000000093")
+    movie_collection = Mock()
+    movie_collection.find.return_value = [{"_id": movie_id, "title": "A Movie", "year": 2000}]
+    review_collection = Mock()
+    review_collection.find.return_value = [
+        {
+            "_id": string_id,
+            "movieId": str(movie_id),
+            "userId": "usr_1",
+            "comment": "A wonderful movie",
+            "rating": "4",
+        },
+        {
+            "_id": out_of_range_id,
+            "movieId": str(movie_id),
+            "userId": "usr_2",
+            "comment": "A wonderful movie",
+            "rating": 10,
+        },
+    ]
+    audit_collection = Mock()
+    recorder = AuditRecorder(cast(Collection[dict[str, Any]], audit_collection), "run-7")
+
+    CleaningPipeline(
+        movies=cast(Collection[dict[str, Any]], movie_collection),
+        reviews=cast(Collection[dict[str, Any]], review_collection),
+        audit=recorder,
+        rating_inferer=lexical_fallback,
+    ).run()
+
+    persisted = {
+        call.args[0]["_id"]: call.args[1]["$set"]["rating"]
+        for call in review_collection.update_one.call_args_list
+    }
+    assert persisted[string_id] == 4
+    assert persisted[out_of_range_id] == 4
+    assert recorder.metrics["reviews.rating"] == 2
+    assert recorder.metrics["reviews.rating_imputed"] == 1
+
+
 def test_pipeline_rejects_invalid_rating_concurrency() -> None:
     with pytest.raises(ValueError):
         CleaningPipeline(
