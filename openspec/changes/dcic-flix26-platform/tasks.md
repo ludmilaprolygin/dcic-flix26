@@ -61,11 +61,11 @@
 
 ## 8. Recomendador
 
-- [ ] 8.1 Implementar la construcción de índices al recibir `data.clean.ready` (SVD colaborativo + top-K TF-IDF por película); verificar que el proceso termina y publica `recommender.ready`.
-- [ ] 8.2 Implementar los endpoints de recomendaciones personalizadas y películas similares sobre dicts en memoria; verificar respuestas correctas para usuario y película de prueba.
-- [ ] 8.3 Persistir artefactos en `rec_artifacts` y cargarlos en arranque tibio; verificar que un reinicio queda operativo en pocos segundos sin reentrenar.
-- [ ] 8.4 Agregar benchmark de latencia y verificar `< 100 ms` para ambos endpoints con carga concurrente.
-- [ ] 8.5 Implementar respaldo para usuarios sin historial y películas sin vecinos; verificar que no devuelven error.
+- [X] 8.1 Implementar la construcción de índices al recibir `data.clean.ready` (SVD colaborativo + top-K TF-IDF por película); verificar que el proceso termina y publica `recommender.ready`.
+- [X] 8.2 Implementar los endpoints de recomendaciones personalizadas y películas similares sobre dicts en memoria; verificar respuestas correctas para usuario y película de prueba.
+- [X] 8.3 Persistir artefactos en `rec_artifacts` y cargarlos en arranque tibio; verificar que un reinicio queda operativo en pocos segundos sin reentrenar.
+- [X] 8.4 Agregar benchmark de latencia y verificar `< 100 ms` para ambos endpoints con carga concurrente.
+- [X] 8.5 Implementar respaldo para usuarios sin historial y películas sin vecinos; verificar que no devuelven error.
 - [X] 8.6 Conectar las secciones "Recomendadas para vos" y "Películas similares" del frontend al backend; verificar que se habilitan sólo en `READY`.
 
 ## 9. LLM en la UX (valor agregado)
